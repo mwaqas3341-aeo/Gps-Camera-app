@@ -26,7 +26,9 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity(), LocationListener {
     private lateinit var camera: LifecycleCameraController
-    private lateinit var videoButton: Button
+    private lateinit var videoButton: ImageButton
+    private var torchButton: ImageButton? = null
+    private val orange = 0xFFFF8A00.toInt()
     private var recording: Recording? = null
     private var effect: OverlayEffect? = null
     @Volatile private var fix: Location? = null
@@ -34,7 +36,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val worker = Executors.newSingleThreadExecutor()
     private var torch = false
     private val visits by lazy { File(filesDir, "visits.csv") }
-    private lateinit var visitButton: Button
+    private lateinit var visitButton: ImageButton
     private var exportVisits = false
     private val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
     private val records by lazy { File(filesDir, "records.csv") }
@@ -56,27 +58,54 @@ class MainActivity : ComponentActivity(), LocationListener {
         val preview = PreviewView(this)
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
         preview.controller = camera
-        fun button(label: String, action: () -> Unit) =
-            Button(this).apply { text = label; setOnClickListener { action() } }
-        videoButton = button("Record") { toggleVideo() }
-        fun row(vararg b: Button) = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            b.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+        val dp = resources.displayMetrics.density
+        fun icon(image: Int, label: String, size: Int, action: (ImageButton) -> Unit): Pair<LinearLayout, ImageButton> {
+            val button = ImageButton(this).apply {
+                setImageResource(image)
+                setBackgroundColor(Color.TRANSPARENT)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val pad = if (size > 50) 0 else (10 * dp).toInt()
+                setPadding(pad, pad, pad, pad)
+                contentDescription = label
+                setOnClickListener { action(this) }
+            }
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(button, LinearLayout.LayoutParams((size * dp).toInt(), (size * dp).toInt()))
+                addView(TextView(this@MainActivity).apply { text = label; setTextColor(Color.WHITE); textSize = 11f; gravity = Gravity.CENTER })
+            }
+            return cell to button
         }
-        val top = row(button("Settings") { settings() }, button("Flip") { flip() },
-            button("Torch") { torch = !torch; camera.enableTorch(torch) },
-            button("Export") { exportCsv(false) })
-        val bar = LinearLayout(this).apply {
+        fun bar(vararg cells: Pair<LinearLayout, ImageButton>) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xFF121212.toInt())
+            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+            cells.forEach { addView(it.first, LinearLayout.LayoutParams(0, -2, 1f)) }
+        }
+        val top = bar(
+            icon(R.drawable.ic_settings, "Settings", 44) { settings() },
+            icon(R.drawable.ic_torch, "Torch", 44) {
+                torch = !torch; camera.enableTorch(torch)
+                if (torch) it.setColorFilter(orange) else it.clearColorFilter()
+                torchButton = it
+            },
+            icon(R.drawable.ic_export, "Export", 44) { exportCsv(false) })
+        val visit = icon(R.drawable.ic_visit, "Visit", 48) { visitMenu() }
+        visitButton = visit.second
+        if (activeVisit() != null) visitButton.setColorFilter(orange)
+        val video = icon(R.drawable.btn_record, "Video", 60) { toggleVideo() }
+        videoButton = video.second
+        val bottom = bar(visit, video,
+            icon(R.drawable.btn_shutter, "Photo", 76) { takePhoto() },
+            icon(R.drawable.ic_flip, "Switch", 48) { flip() })
+        setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visitButton = button(if (activeVisit() == null) "Visit" else "Visit ON") { visitMenu() }
-            addView(row(visitButton, button("Photo") { takePhoto() }, videoButton))
-        }
-        setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
             setBackgroundColor(Color.BLACK)
-            addView(preview)
-            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-            addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            addView(top)
+            addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(bottom)
         })
         val wanted = mutableListOf(CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT <= 28) wanted += WRITE_EXTERNAL_STORAGE
@@ -237,12 +266,12 @@ class MainActivity : ComponentActivity(), LocationListener {
                     prefs.edit().putString("active", new).apply()
                     log(new, "started", title)
                     fields.indices.forEach { if (detail(it).isNotEmpty()) log(new, fields[it].first, detail(it)) }
-                    visitButton.text = "Visit ON"
+                    visitButton.setColorFilter(orange)
                 }
                 "Complete visit" -> {
                     log(id, "completed", "")
                     prefs.edit().remove("active").apply()
-                    visitButton.text = "Visit"
+                    visitButton.clearColorFilter()
                 }
                 else -> ask(item) { log(id, item.removePrefix("Add "), it) }
             }
@@ -253,7 +282,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (effect == null || recording != null) return
         val next = if (camera.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA)
             CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        if (camera.hasCamera(next)) { camera.cameraSelector = next; torch = false }
+        if (camera.hasCamera(next)) { camera.cameraSelector = next; torch = false; torchButton?.clearColorFilter() }
     }
 
     private fun values(mime: String, folder: String) = ContentValues().apply {
@@ -328,12 +357,12 @@ class MainActivity : ComponentActivity(), LocationListener {
                 ContextCompat.getMainExecutor(this)) { event ->
                 if (event is VideoRecordEvent.Finalize) {
                     recording = null
-                    videoButton.text = "Record"
+                    videoButton.setImageResource(R.drawable.btn_record)
                     if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
                     toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
                 }
             }
-            videoButton.text = "Stop"
+            videoButton.setImageResource(R.drawable.btn_stop)
         } catch (e: Exception) { toast("Recording failed: ${e.message}") }
     }
 

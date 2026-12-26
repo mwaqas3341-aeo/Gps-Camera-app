@@ -26,7 +26,7 @@ Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. 
 | 13 | Reports | Partial | Photo records CSV export | PDF, JSON, ZIP, GPX |
 | 14 | Security | Partial | No ads, no uploads, no background GPS | PIN, biometric, encrypted database, backup |
 | 15 | Database | Todo | | All tables |
-| 16 | Branding | Partial | App name | Logo, icon, splash, colours, themes |
+| 16 | Branding and design | Partial | App name, app icon, camera layout with icons and shutter, orange and charcoal | Logo, splash, light theme |
 | 17 | Modular structure | Todo | | Code is one file |
 | 18 | Testing | Todo | | Phones and emulators |
 | 19 | Deliverables | Partial | Source, debug APK | Signed release APK, README |
