@@ -110,6 +110,31 @@ class MainActivity : ComponentActivity(), LocationListener {
         val wanted = mutableListOf(CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT <= 28) wanted += WRITE_EXTERNAL_STORAGE
         ask.launch(wanted.toTypedArray())
+        checkUpdate()
+    }
+
+    private fun checkUpdate() {
+        val repo = "mwaqas3341-aeo/Gps-Camera-app"
+        @Suppress("DEPRECATION") val installed = packageManager.getPackageInfo(packageName, 0).versionCode
+        kotlin.concurrent.thread {
+            try {
+                val c = java.net.URL("https://api.github.com/repos/$repo/releases/latest").openConnection()
+                c.connectTimeout = 8000; c.readTimeout = 8000
+                val release = org.json.JSONObject(c.getInputStream().bufferedReader().use { it.readText() })
+                val latest = release.getString("tag_name").removePrefix("v").toInt()
+                if (latest > installed) runOnUiThread {
+                    if (!isFinishing) android.app.AlertDialog.Builder(this)
+                        .setTitle("Update available")
+                        .setMessage(release.optString("body").ifEmpty { "A new version of GeoProof Pro is ready." })
+                        .setPositiveButton("Update") { _, _ ->
+                            try {
+                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
+                                    "https://github.com/$repo/releases/latest/download/GeoProofPro.apk")))
+                            } catch (e: Exception) { toast("No browser found") }
+                        }.setNegativeButton("Later", null).show()
+                }
+            } catch (_: Exception) { } // offline or no release yet
+        }
     }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
