@@ -37,3 +37,9 @@ Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. 
 3. Local database and officer profile.
 4. Inspection sessions and full watermark fields.
 5. Gallery, reports, map, security.
+
+
+## Phone test results (26 Dec 2026)
+- **Tested:** photo saved as original and stamped copy; officer, designation, Markaz, tehsil, district, coordinates, accuracy (4 m), altitude and time correct on the stamp.
+- **Tested (older build):** video has the stamp embedded and an audio track. Repeat on the current build.
+- Not yet tested: school/EMIS/visit type, Export, camera switch, torch, offline use, Android 5.
