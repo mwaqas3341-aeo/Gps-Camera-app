@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val drawThread = HandlerThread("stamp").apply { start() }
     private val worker = Executors.newSingleThreadExecutor()
     private var torch = false
+    private val visits by lazy { File(filesDir, "visits.csv") }
+    private lateinit var visitButton: Button
+    private var exportVisits = false
     private val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
     private val records by lazy { File(filesDir, "records.csv") }
     private val fields = listOf("Officer name" to "", "Designation" to "Assistant Education Officer",
@@ -40,7 +43,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         "EMIS code" to "", "Visit type" to "")
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) try {
-            contentResolver.openOutputStream(uri)!!.use { it.write(records.readBytes()) }
+            contentResolver.openOutputStream(uri)!!.use { it.write((if (exportVisits) visits else records).readBytes()) }
             toast("Records exported")
         } catch (e: Exception) { toast("Export failed: ${e.message}") }
     }
@@ -62,10 +65,11 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
         val top = row(button("Details") { editDetails() }, button("Flip") { flip() },
             button("Torch") { torch = !torch; camera.enableTorch(torch) },
-            button("Export") { if (records.exists()) export.launch("geoproof_records.csv") else toast("No records yet") })
+            button("Export") { exportCsv(false) })
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(row(button("Photo") { takePhoto() }, videoButton))
+            visitButton = button(if (activeVisit() == null) "Visit" else "Visit ON") { visitMenu() }
+            addView(row(visitButton, button("Photo") { takePhoto() }, videoButton))
         }
         setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
@@ -170,6 +174,56 @@ class MainActivity : ComponentActivity(), LocationListener {
             }.setNegativeButton("Cancel", null).show()
     }
 
+    private fun activeVisit(): String? = prefs.getString("active", null)
+
+    private fun csvRow(values: List<Any?>) =
+        values.joinToString(",") { "\"" + (it?.toString() ?: "").replace("\"", "\"\"") + "\"" } + "\n"
+
+    @Synchronized
+    private fun log(visit: String?, event: String, value: String) {
+        if (visit == null) return
+        if (!visits.exists()) visits.writeText("visit_id,time,event,value,latitude,longitude,accuracy_m\n")
+        val l = fix
+        visits.appendText(csvRow(listOf(visit, Date(), event, value, l?.latitude, l?.longitude, l?.accuracy)))
+    }
+
+    private fun exportCsv(visitLog: Boolean) {
+        exportVisits = visitLog
+        if (!(if (visitLog) visits else records).exists()) return toast("Nothing to export yet")
+        export.launch(if (visitLog) "geoproof_visits.csv" else "geoproof_records.csv")
+    }
+
+    private fun ask(title: String, save: (String) -> Unit) {
+        val input = EditText(this)
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setPositiveButton("Save") { _, _ -> input.text.toString().trim().let { if (it.isNotEmpty()) save(it) } }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun visitMenu() {
+        val id = activeVisit()
+        val items = if (id == null) arrayOf("Start visit", "Export visit log")
+            else arrayOf("Add observation", "Add finding", "Add follow-up", "Complete visit", "Export visit log")
+        android.app.AlertDialog.Builder(this).setTitle(id ?: "Inspection visit").setItems(items) { _, i ->
+            when (val item = items[i]) {
+                "Export visit log" -> exportCsv(true)
+                "Start visit" -> ask("Visit title and purpose") { title ->
+                    val new = "V_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                    prefs.edit().putString("active", new).apply()
+                    log(new, "started", title)
+                    fields.indices.forEach { if (detail(it).isNotEmpty()) log(new, fields[it].first, detail(it)) }
+                    visitButton.text = "Visit ON"
+                }
+                "Complete visit" -> {
+                    log(id, "completed", "")
+                    prefs.edit().remove("active").apply()
+                    visitButton.text = "Visit"
+                }
+                else -> ask(item) { log(id, item.removePrefix("Add "), it) }
+            }
+        }.show()
+    }
+
     private fun flip() {
         if (effect == null || recording != null) return
         val next = if (camera.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA)
@@ -189,9 +243,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (effect == null || !canSave()) return toast("Camera or storage is not ready")
         val l = fix?.let { Location(it) }
         val at = Date()
+        val visit = activeVisit()
         camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                try { save(image, l, at) }
+                try { save(image, l, at, visit) }
                 catch (e: Exception) { toast("Photo failed: ${e.message}") }
                 catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
                 finally { image.close() }
@@ -209,7 +264,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     private fun hash(b: ByteArray) =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-    private fun save(image: ImageProxy, l: Location?, at: Date) {
+    private fun save(image: ImageProxy, l: Location?, at: Date, visit: String?) {
         val buffer = image.planes[0].buffer
         val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
         val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
@@ -231,6 +286,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val row = listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
             fields.indices.map { detail(it) } + listOf(hash(original), hash(stamped))
         records.appendText(row.joinToString(",") { "\"" + (it?.toString() ?: "").replace("\"", "\"\"") + "\"" } + "\n")
+        log(visit, "photo", id)
         toast("Photo and original saved")
     }
 
@@ -238,14 +294,17 @@ class MainActivity : ComponentActivity(), LocationListener {
     private fun toggleVideo() {
         recording?.let { it.stop(); return }
         if (effect == null || !canSave()) return toast("Camera or storage is not ready")
+        val v = values("video/mp4", "Movies")
         val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
-            .setContentValues(values("video/mp4", "Movies")).build()
+            .setContentValues(v).build()
+        val visit = activeVisit()
         try {
             recording = camera.startRecording(out, AudioConfig.create(granted(RECORD_AUDIO)),
                 ContextCompat.getMainExecutor(this)) { event ->
                 if (event is VideoRecordEvent.Finalize) {
                     recording = null
                     videoButton.text = "Record"
+                    if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
                     toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
                 }
             }
