@@ -6,8 +6,8 @@ Update this file with every change.
 Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. **Todo** = not started. **Tested** = confirmed on a phone (none yet).
 
 ## Base
-- Minimum Android 8.0 (API 26), target 36. The full spec says Android 5.0 (API 21): to be confirmed.
-- Kotlin, Android Views, CameraX 1.5.1, no Google Play Services.
+- Minimum Android 5.0 (API 21), target 36. Not yet tested on Android 5 or 6; photo and video stamp need a check there.
+- Kotlin, Android Views, CameraX 1.4.2, no Google Play Services.
 - Debug APK built by GitHub Actions (artifact `GpsCamera-apk`).
 
 ## Modules

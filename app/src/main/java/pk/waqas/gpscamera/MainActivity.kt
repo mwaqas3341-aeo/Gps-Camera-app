@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         ask.launch(wanted.toTypedArray())
     }
 
-    private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
     private fun start() {
         if (!granted(CAMERA)) return toast("Camera permission is needed")
@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     @SuppressLint("MissingPermission")
     override fun onResume() {
         super.onResume()
-        val manager = getSystemService(LocationManager::class.java)
+        val manager = (getSystemService(LOCATION_SERVICE) as LocationManager)
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             try { if (p in manager.allProviders) manager.requestLocationUpdates(p, 1000L, 0f, this) }
             catch (_: SecurityException) { }
@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     override fun onPause() {
-        getSystemService(LocationManager::class.java).removeUpdates(this)
+        (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         super.onPause()
     }
 
@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (old == null || l.provider == LocationManager.GPS_PROVIDER || l.accuracy <= old.accuracy ||
             l.elapsedRealtimeNanos - old.elapsedRealtimeNanos > 10_000_000_000L) fix = l
     }
-    // Android 8–10 calls these, so they must exist
+    // Android 10 and older call these, so they must exist
     override fun onProviderEnabled(provider: String) {}
     override fun onProviderDisabled(provider: String) {}
     @Deprecated("Deprecated in Java")
