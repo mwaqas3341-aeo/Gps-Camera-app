@@ -20,6 +20,9 @@ import androidx.camera.view.video.AudioConfig
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.*
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity(), LocationListener {
     private lateinit var camera: LifecycleCameraController
@@ -28,7 +31,19 @@ class MainActivity : ComponentActivity(), LocationListener {
     private var effect: OverlayEffect? = null
     @Volatile private var fix: Location? = null
     private val drawThread = HandlerThread("stamp").apply { start() }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val worker = Executors.newSingleThreadExecutor()
+    private var torch = false
+    private val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
+    private val records by lazy { File(filesDir, "records.csv") }
+    private val fields = listOf("Officer name" to "", "Designation" to "Assistant Education Officer",
+        "Markaz" to "Fateh Pur", "Tehsil" to "", "District" to "Layyah", "School name" to "",
+        "EMIS code" to "", "Visit type" to "")
+    private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) try {
+            contentResolver.openOutputStream(uri)!!.use { it.write(records.readBytes()) }
+            toast("Records exported")
+        } catch (e: Exception) { toast("Export failed: ${e.message}") }
+    }
 
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
 
@@ -38,13 +53,25 @@ class MainActivity : ComponentActivity(), LocationListener {
         val preview = PreviewView(this)
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
         preview.controller = camera
-        val photoButton = Button(this).apply { text = "Photo"; setOnClickListener { takePhoto() } }
-        videoButton = Button(this).apply { text = "Record"; setOnClickListener { toggleVideo() } }
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER; addView(photoButton); addView(videoButton) }
+        fun button(label: String, action: () -> Unit) =
+            Button(this).apply { text = label; setOnClickListener { action() } }
+        videoButton = button("Record") { toggleVideo() }
+        fun row(vararg b: Button) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            b.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+        }
+        val top = row(button("Details") { editDetails() }, button("Flip") { flip() },
+            button("Torch") { torch = !torch; camera.enableTorch(torch) },
+            button("Export") { if (records.exists()) export.launch("geoproof_records.csv") else toast("No records yet") })
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(row(button("Photo") { takePhoto() }, videoButton))
+        }
         setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
             setBackgroundColor(Color.BLACK)
             addView(preview)
+            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         })
         val wanted = mutableListOf(CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
@@ -66,7 +93,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                     else -> CameraSelector.DEFAULT_FRONT_CAMERA
                 }
                 val overlay = OverlayEffect(
-                    CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE,
+                    CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
                     0, Handler(drawThread.looper)) { toast("Stamp error: ${it.message}") }
                 overlay.setOnDrawListener { frame ->
                     val c = frame.overlayCanvas
@@ -91,11 +118,20 @@ class MainActivity : ComponentActivity(), LocationListener {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun stamp(c: Canvas, w: Float, h: Float) {
-        val size = minOf(w, h) / 30f
-        val time = SimpleDateFormat("dd-MM-yyyy HH:mm:ss", Locale.US).format(Date())
-        val l = fix
-        val lines = if (l == null) listOf("NO GPS FIX", time) else {
+    private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
+
+    private fun stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date()) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val lines = mutableListOf<String>()
+        fun add(vararg parts: String) {
+            val t = parts.filter { it.isNotEmpty() }.joinToString("  |  ")
+            if (t.isNotEmpty()) lines += t
+        }
+        add(detail(0), detail(1))
+        add(detail(5), if (detail(6).isEmpty()) "" else "EMIS " + detail(6))
+        add(if (detail(2).isEmpty()) "" else "Markaz " + detail(2), detail(3), detail(4))
+        add(detail(7))
+        if (l == null) lines += "NO GPS FIX" else {
             val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
             @Suppress("DEPRECATION") val mock = l.isFromMockProvider
             val flag = when {
@@ -104,32 +140,98 @@ class MainActivity : ComponentActivity(), LocationListener {
                 !l.hasAccuracy() || l.accuracy > 30 -> "  WEAK"
                 else -> ""
             }
-            listOf(String.format(Locale.US, "%.6f, %.6f", l.latitude, l.longitude),
-                String.format(Locale.US, "Accuracy %.0f m", l.accuracy) + flag, time)
+            lines += String.format(Locale.US, "%.6f, %.6f", l.latitude, l.longitude)
+            lines += String.format(Locale.US, "Accuracy %.0f m", l.accuracy) +
+                (if (l.hasAltitude()) String.format(Locale.US, "  |  Altitude %.0f m", l.altitude) else "") + flag
         }
+        lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
+        var size = minOf(w, h) / 34f
+        paint.textSize = size
+        val widest = lines.maxOf { paint.measureText(it) }
+        if (widest > w - 2 * size) size *= (w - 2 * size) / widest
+        paint.textSize = size
         paint.color = 0x99000000.toInt()
         c.drawRect(0f, h - size * (lines.size * 1.4f + 0.8f), w, h, paint)
         paint.color = Color.WHITE
-        paint.textSize = size
-        lines.forEachIndexed { i, s -> c.drawText(s, size, h - size * ((lines.size - 1 - i) * 1.4f + 0.8f), paint) }
+        lines.forEachIndexed { i, t -> c.drawText(t, size, h - size * ((lines.size - 1 - i) * 1.4f + 0.8f), paint) }
+    }
+
+    private fun editDetails() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 10, 40, 10) }
+        val inputs = fields.mapIndexed { i, f ->
+            EditText(this).apply { hint = f.first; setText(detail(i)); setSingleLine(); box.addView(this) }
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Visit details")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Save") { _, _ ->
+                prefs.edit().apply {
+                    fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString()) }
+                }.apply()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun flip() {
+        if (effect == null || recording != null) return
+        val next = if (camera.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA)
+            CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+        if (camera.hasCamera(next)) { camera.cameraSelector = next; torch = false }
     }
 
     private fun values(mime: String, folder: String) = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, "GPS_" + System.currentTimeMillis())
         put(MediaStore.MediaColumns.MIME_TYPE, mime)
-        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GpsCamera")
+        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GeoProof")
     }
 
     private fun canSave() = Build.VERSION.SDK_INT >= 29 || granted(WRITE_EXTERNAL_STORAGE)
 
     private fun takePhoto() {
         if (effect == null || !canSave()) return toast("Camera or storage is not ready")
-        val out = ImageCapture.OutputFileOptions.Builder(contentResolver,
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values("image/jpeg", "Pictures")).build()
-        camera.takePicture(out, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(r: ImageCapture.OutputFileResults) = toast("Photo saved")
+        val l = fix?.let { Location(it) }
+        val at = Date()
+        camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
+            override fun onCaptureSuccess(image: ImageProxy) {
+                try { save(image, l, at) }
+                catch (e: Exception) { toast("Photo failed: ${e.message}") }
+                catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
+                finally { image.close() }
+            }
             override fun onError(e: ImageCaptureException) = toast("Photo failed: ${e.message}")
         })
+    }
+
+    private fun write(name: String, folder: String, bytes: ByteArray) {
+        val v = values("image/jpeg", folder).apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+        contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+    }
+
+    private fun hash(b: ByteArray) =
+        MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    private fun save(image: ImageProxy, l: Location?, at: Date) {
+        val buffer = image.planes[0].buffer
+        val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
+        val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
+        write("${id}_original.jpg", "Pictures", original)
+
+        var full = BitmapFactory.decodeByteArray(original, 0, original.size)!!
+        val r = image.cropRect
+        full = Bitmap.createBitmap(full, r.left, r.top, r.width(), r.height(),
+            Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true)
+        val copy = full.copy(Bitmap.Config.ARGB_8888, true)
+        stamp(Canvas(copy), copy.width.toFloat(), copy.height.toFloat(), l, at)
+        val out = java.io.ByteArrayOutputStream()
+        copy.compress(Bitmap.CompressFormat.JPEG, 92, out)
+        val stamped = out.toByteArray()
+        write("${id}_stamped.jpg", "Pictures", stamped)
+
+        if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
+            fields.joinToString(",") { it.first } + ",original_sha256,stamped_sha256\n")
+        val row = listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
+            fields.indices.map { detail(it) } + listOf(hash(original), hash(stamped))
+        records.appendText(row.joinToString(",") { "\"" + (it?.toString() ?: "").replace("\"", "\"\"") + "\"" } + "\n")
+        toast("Photo and original saved")
     }
 
     @SuppressLint("MissingPermission")
@@ -169,6 +271,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     override fun onDestroy() {
         effect?.close()
         drawThread.quitSafely()
+        worker.shutdown()
         super.onDestroy()
     }
 
