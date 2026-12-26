@@ -16,7 +16,7 @@ Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. 
 | 3 | Dashboard | Todo | | All |
 | 4 | GPS engine | Partial | Lat/long, accuracy, altitude, weak/old/mock flags, offline | Bearing, speed, address, settings, history, loss alert |
 | 5 | Photo camera | Partial | Capture, camera switch, torch | Exposure, resolution, grid, level, timer, burst, preview/retake |
-| 6 | Photo watermark | Partial | Officer/school details, coordinates, time, unmodified original kept | Logo, address, templates, field settings |
+| 6 | Photo watermark | Partial | Saved settings (Conota style): item on/off, text size, top/bottom, background; details entered once; original kept | Logo, address, templates, colours, order |
 | 7 | Video recorder | Partial | HD or nearest, audio, stamp embedded in video | 1080p, camera switch, torch, pause, timer, storage check, GPS track file |
 | 8 | Inspection sessions | Partial | Start, title, observations, findings, follow-up, complete; photos and videos linked; CSV export | Visit list and review, inspection type field, database |
 | 9 | Before/after | Todo | | All |

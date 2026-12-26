@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             gravity = Gravity.CENTER
             b.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
         }
-        val top = row(button("Details") { editDetails() }, button("Flip") { flip() },
+        val top = row(button("Settings") { settings() }, button("Flip") { flip() },
             button("Torch") { torch = !torch; camera.enableTorch(torch) },
             button("Export") { exportCsv(false) })
         val bar = LinearLayout(this).apply {
@@ -122,6 +122,11 @@ class MainActivity : ComponentActivity(), LocationListener {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private val items = listOf("Name and designation", "School and EMIS", "Markaz, Tehsil, District",
+        "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background")
+
+    private fun on(item: String) = prefs.getBoolean("show_$item", true)
+
     private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
 
     private fun stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date()) {
@@ -131,44 +136,64 @@ class MainActivity : ComponentActivity(), LocationListener {
             val t = parts.filter { it.isNotEmpty() }.joinToString("  |  ")
             if (t.isNotEmpty()) lines += t
         }
-        add(detail(0), detail(1))
-        add(detail(5), if (detail(6).isEmpty()) "" else "EMIS " + detail(6))
-        add(if (detail(2).isEmpty()) "" else "Markaz " + detail(2), detail(3), detail(4))
-        add(detail(7))
+        if (on(items[0])) add(detail(0), detail(1))
+        if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "EMIS " + detail(6))
+        if (on(items[2])) add(if (detail(2).isEmpty()) "" else "Markaz " + detail(2), detail(3), detail(4))
+        if (on(items[3])) add(detail(7))
         if (l == null) lines += "NO GPS FIX" else {
             val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
             @Suppress("DEPRECATION") val mock = l.isFromMockProvider
+            // warnings stay on even when the GPS items are switched off
             val flag = when {
-                mock -> "  MOCK LOCATION"
-                age > 15 -> "  OLD FIX ${age}s"
-                !l.hasAccuracy() || l.accuracy > 30 -> "  WEAK"
+                mock -> "MOCK LOCATION"
+                age > 15 -> "OLD FIX ${age}s"
+                !l.hasAccuracy() || l.accuracy > 30 -> "WEAK GPS"
                 else -> ""
             }
-            lines += String.format(Locale.US, "%.6f, %.6f", l.latitude, l.longitude)
-            lines += String.format(Locale.US, "Accuracy %.0f m", l.accuracy) +
-                (if (l.hasAltitude()) String.format(Locale.US, "  |  Altitude %.0f m", l.altitude) else "") + flag
+            if (on(items[4])) lines += String.format(Locale.US, "%.6f, %.6f", l.latitude, l.longitude)
+            add(if (on(items[5])) String.format(Locale.US, "Accuracy %.0f m", l.accuracy) else "",
+                if (on(items[6]) && l.hasAltitude()) String.format(Locale.US, "Altitude %.0f m", l.altitude) else "",
+                flag)
         }
-        lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
-        var size = minOf(w, h) / 34f
+        if (on(items[7])) lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
+        if (lines.isEmpty()) return
+        var size = minOf(w, h) / listOf(44f, 34f, 26f)[prefs.getInt("size", 1)]
         paint.textSize = size
         val widest = lines.maxOf { paint.measureText(it) }
         if (widest > w - 2 * size) size *= (w - 2 * size) / widest
         paint.textSize = size
-        paint.color = 0x99000000.toInt()
-        c.drawRect(0f, h - size * (lines.size * 1.4f + 0.8f), w, h, paint)
+        val height = size * (lines.size * 1.4f + 0.8f)
+        val y = if (prefs.getBoolean("top", false)) 0f else h - height
+        if (on(items[8])) {
+            paint.color = 0x99000000.toInt()
+            c.drawRect(0f, y, w, y + height, paint)
+        } else paint.setShadowLayer(size / 8, 0f, 0f, Color.BLACK)
         paint.color = Color.WHITE
-        lines.forEachIndexed { i, t -> c.drawText(t, size, h - size * ((lines.size - 1 - i) * 1.4f + 0.8f), paint) }
+        lines.forEachIndexed { i, t -> c.drawText(t, size, y + size * (i * 1.4f + 1.4f), paint) }
     }
 
-    private fun editDetails() {
+    private fun settings() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 10, 40, 10) }
+        fun check(label: String, value: Boolean) =
+            CheckBox(this).apply { text = label; isChecked = value; box.addView(this) }
+        val shows = items.map { check(it, on(it)) }
+        val top = check("Stamp at top", prefs.getBoolean("top", false))
+        val size = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Small text", "Medium text", "Large text"))
+            setSelection(prefs.getInt("size", 1))
+            box.addView(this)
+        }
         val inputs = fields.mapIndexed { i, f ->
             EditText(this).apply { hint = f.first; setText(detail(i)); setSingleLine(); box.addView(this) }
         }
-        android.app.AlertDialog.Builder(this).setTitle("Visit details")
+        android.app.AlertDialog.Builder(this).setTitle("Settings")
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Save") { _, _ ->
                 prefs.edit().apply {
+                    items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
+                    putBoolean("top", top.isChecked)
+                    putInt("size", size.selectedItemPosition)
                     fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString()) }
                 }.apply()
             }.setNegativeButton("Cancel", null).show()
