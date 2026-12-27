@@ -1,14 +1,24 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_FILE: /tmp/key.p12
+      KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - run: git clone --depth 1 https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git .
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with: { name: GpsCamera-apk, path: app/build/outputs/apk/debug/*.apk }
+      - run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$KEYSTORE_FILE"
+      - run: gradle assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk GeoProofPro.apk
+      - run: gh release create "v$GITHUB_RUN_NUMBER" GeoProofPro.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GeoProof Pro $GITHUB_RUN_NUMBER" --notes "$(git log -1 --pretty=%s)"
