@@ -88,3 +88,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): photo timer countdown is a large full-screen number; not yet phone tested.
 
 - Changed (27 Dec): personal details (including new Department) can be entered and saved in Settings as well as in Details; not yet phone tested.
+
+- Built (27 Dec): video quality 480p/720p/1080p; project name and notes with show/hide switches, on photo and video stamps and in CSV; not yet phone tested.

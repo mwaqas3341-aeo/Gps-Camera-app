@@ -263,6 +263,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         val hints = listOf("Your name", "Role or job title", "Area (e.g. Markaz)", "City or town", "District",
             "Site or project (e.g. school)", "Reference number (e.g. EMIS)", "Category")
         val inputs = fields.indices.map { input(hints[it], detail(it)) }
+        fun show(key: String, label: String) = CheckBox(this).apply {
+            text = label; isChecked = prefs.getBoolean(key, true); box.addView(this)
+        }
+        val projectInput = input("Project name", prefs.getString("project", "").orEmpty())
+        val projectShow = show("show_project", "Show project name on stamp")
+        val notesInput = input("Notes", prefs.getString("notes", "").orEmpty())
+        val notesShow = show("show_notes", "Show notes on stamp")
         val tick = object : Runnable {
             override fun run() { live.text = liveText(); live.postDelayed(this, 1000) }
         }
@@ -274,6 +281,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putString("org", orgInput.text.toString().trim())
                     putString("dept", deptInput.text.toString().trim())
                     fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString().trim()) }
+                    putString("project", projectInput.text.toString().trim())
+                    putBoolean("show_project", projectShow.isChecked)
+                    putString("notes", notesInput.text.toString().trim())
+                    putBoolean("show_notes", notesShow.isChecked)
                 }.apply()
             }.setNegativeButton(t("Close", "بند کریں"), null).create()
         dialog.setOnDismissListener { live.removeCallbacks(tick) }
@@ -425,8 +436,9 @@ class MainActivity : ComponentActivity(), LocationListener {
     private fun start() {
         if (!granted(CAMERA)) return toast("Camera permission is needed")
         camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE)
+        val quality = listOf(Quality.SD, Quality.HD, Quality.FHD)[prefs.getInt("quality", 1)]
         camera.videoCaptureQualitySelector = QualitySelector.from(
-            Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.HD))
+            quality, FallbackStrategy.lowerQualityOrHigherThan(quality))
         camera.initializationFuture.addListener({
             try {
                 camera.cameraSelector = when {
@@ -493,6 +505,15 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "Ref " + detail(6))
         if (on(items[2])) add(detail(2), detail(3), detail(4))
         if (on(items[3])) add(detail(7))
+        for ((key, title) in listOf("project" to "Project", "notes" to "Notes")) {
+            val value = prefs.getString(key, "").orEmpty()
+            if (value.isEmpty() || !prefs.getBoolean("show_$key", true)) continue
+            var row = "$title:"
+            for (word in value.split(Regex("\\s+"))) {
+                if (row.length + word.length > 45) { lines += row; row = word } else row = "$row $word"
+            }
+            lines += row
+        }
         if (l == null) lines += "NO GPS FIX" else {
             val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
             @Suppress("DEPRECATION") val mock = l.isFromMockProvider
@@ -588,6 +609,12 @@ class MainActivity : ComponentActivity(), LocationListener {
         val deptInput = person.input("Department", prefs.getString("dept", "").orEmpty())
         val orgInput = person.input("Organisation or company", org())
 
+        val job = section(t("PROJECT AND NOTES", "منصوبہ اور نوٹس"))
+        val projectInput = job.input("Project name", prefs.getString("project", "").orEmpty())
+        val projectShow = job.toggle("Show project name on stamp", prefs.getBoolean("show_project", true))
+        val notesInput = job.input("Notes", prefs.getString("notes", "").orEmpty())
+        val notesShow = job.toggle("Show notes on stamp", prefs.getBoolean("show_notes", true))
+
         val mark = section(t("WATERMARK", "واٹر مارک"))
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
@@ -611,6 +638,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         val media = section(t("PHOTO AND VIDEO", "تصویر اور ویڈیو"))
         val keepBox = media.toggle(t("Also save original photo", "اصل تصویر بھی محفوظ کریں"),
             prefs.getBoolean("keep_original", true))
+        val qualityBox = media.choice(t("Video quality", "ویڈیو کا معیار"),
+            listOf("480p (small files)", "720p", "1080p (large files)"), prefs.getInt("quality", 1))
         val videoBox = media.toggle(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))
 
         val general = section(t("LANGUAGE", "زبان"))
@@ -643,6 +672,11 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putBoolean("urdu", urduBox.isChecked)
                     putBoolean("keep_original", keepBox.isChecked)
                     putBoolean("stamp_video", videoBox.isChecked)
+                    putInt("quality", qualityBox.selectedItemPosition)
+                    putString("project", projectInput.text.toString().trim())
+                    putBoolean("show_project", projectShow.isChecked)
+                    putString("notes", notesInput.text.toString().trim())
+                    putBoolean("show_notes", notesShow.isChecked)
                     putInt("template", template.selectedItemPosition)
                 }.apply()
                 dialog.dismiss()
@@ -760,9 +794,13 @@ class MainActivity : ComponentActivity(), LocationListener {
     @Synchronized
     private fun record(id: String, at: Date, l: Location?, originalHash: String, stampedHash: String) {
         if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
-            fieldLabels.joinToString(",") + ",original_sha256,stamped_sha256\n")
+            fieldLabels.joinToString(",") + ",original_sha256,stamped_sha256,project,notes\n")
+        else if (!records.useLines { it.first() }.endsWith(",project,notes")) {
+            val all = records.readText()
+            records.writeText(all.substringBefore("\n") + ",project,notes\n" + all.substringAfter("\n"))
+        }
         records.appendText(csvRow(listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
-            fields.indices.map { detail(it) } + listOf(originalHash, stampedHash)))
+            fields.indices.map { detail(it) } + listOf(originalHash, stampedHash, prefs.getString("project", ""), prefs.getString("notes", ""))))
     }
 
     private fun save(image: ImageProxy, l: Location?, at: Date, visit: String?, mark: String?) {
