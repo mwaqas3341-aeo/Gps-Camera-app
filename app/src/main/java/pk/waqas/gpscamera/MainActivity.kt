@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         box.addView(TextView(this).apply {
             text = t("Your details (all optional)", "آپ کی تفصیل (اختیاری)"); setTextColor(orange); setPadding(0, 32, 0, 0)
         })
+        val deptInput = input("Department", prefs.getString("dept", "").orEmpty())
         val orgInput = input("Organisation or company", org())
         val hints = listOf("Your name", "Role or job title", "Area (e.g. Markaz)", "City or town", "District",
             "Site or project (e.g. school)", "Reference number (e.g. EMIS)", "Category")
@@ -271,6 +272,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             .setPositiveButton(t("Save", "محفوظ کریں")) { _, _ ->
                 prefs.edit().apply {
                     putString("org", orgInput.text.toString().trim())
+                    putString("dept", deptInput.text.toString().trim())
                     fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString().trim()) }
                 }.apply()
             }.setNegativeButton(t("Close", "بند کریں"), null).create()
@@ -486,7 +488,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             val t = parts.filter { it.isNotEmpty() }.joinToString("  |  ")
             if (t.isNotEmpty()) lines += t
         }
-        if (prefs.getInt("template", 1) != 0) add(org())
+        if (prefs.getInt("template", 1) != 0) add(prefs.getString("dept", "").orEmpty(), org())
         if (on(items[0])) add(detail(0), detail(1))
         if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "Ref " + detail(6))
         if (on(items[2])) add(detail(2), detail(3), detail(4))
@@ -579,6 +581,13 @@ class MainActivity : ComponentActivity(), LocationListener {
             }
         }
 
+        val person = section(t("YOUR DETAILS (OPTIONAL)", "آپ کی تفصیل (اختیاری)"))
+        val personHints = listOf("Your name", "Designation", "Area (e.g. Markaz)", "City or town", "District",
+            "Site or project (e.g. school)", "Reference number (e.g. EMIS)", "Category")
+        val personInputs = fields.indices.map { person.input(personHints[it], detail(it)) }
+        val deptInput = person.input("Department", prefs.getString("dept", "").orEmpty())
+        val orgInput = person.input("Organisation or company", org())
+
         val mark = section(t("WATERMARK", "واٹر مارک"))
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
@@ -626,6 +635,9 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(barButton(t("Save", "محفوظ")) {
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
+                    fields.forEachIndexed { i, f -> putString(f.first, personInputs[i].text.toString().trim()) }
+                    putString("dept", deptInput.text.toString().trim())
+                    putString("org", orgInput.text.toString().trim())
                     putBoolean("top", top.isChecked)
                     putInt("size", size.selectedItemPosition)
                     putBoolean("urdu", urduBox.isChecked)

@@ -86,3 +86,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): zoom slider replaced by round level buttons (1x, 2x, 5x, wide where supported) and pinch zoom; not yet phone tested.
 
 - Changed (27 Dec): photo timer countdown is a large full-screen number; not yet phone tested.
+
+- Changed (27 Dec): personal details (including new Department) can be entered and saved in Settings as well as in Details; not yet phone tested.
