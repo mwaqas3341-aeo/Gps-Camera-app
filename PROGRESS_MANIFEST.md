@@ -53,3 +53,4 @@ Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. 
 | 4 | PDF reports, CSV, JSON, ZIP, GPX, evidence hashes and audit log | CSV and photo hashes built |
 | 5 | Dashboard, GPS engine extras, map and route tracking, camera extras | Todo |
 | 6 | PIN, biometric, encrypted database, logo and themes, testing on Android 5 to 16 | Todo |
+- To test: 32-bit (ARM32 / x86) phone, photo and video (no ABI filter in the build).
