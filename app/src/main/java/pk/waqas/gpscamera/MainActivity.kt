@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val drawThread = HandlerThread("stamp").apply { start() }
     private val worker = Executors.newSingleThreadExecutor()
     private var torch = false
+    @Volatile private var cleanVideo = false
     private val visits by lazy { File(filesDir, "visits.csv") }
     private lateinit var visitButton: ImageButton
     private var exportVisits = false
@@ -233,7 +234,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                     c.rotate(-turn.toFloat())
                     if (frame.isMirroring) c.scale(-1f, 1f)
                     c.translate(-w / 2f, -h / 2f)
-                    stamp(c, w.toFloat(), h.toFloat())
+                    if (!cleanVideo) stamp(c, w.toFloat(), h.toFloat())
                     c.restore()
                     true
                 }
@@ -328,6 +329,9 @@ class MainActivity : ComponentActivity(), LocationListener {
         box.addView(Button(this).apply {
             text = t("Choose logo", "لوگو منتخب کریں"); setOnClickListener { pickLogo.launch("image/*") }
         })
+        val keepBox = check(t("Also save original photo (no stamp)", "اصل تصویر بھی محفوظ کریں"),
+            prefs.getBoolean("keep_original", true))
+        val videoBox = check(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))
         val orgInput = EditText(this).apply { hint = "Organisation"; setText(org()); box.addView(this) }
         val shows = items.map { check(it, prefs.getBoolean("show_$it", true)) }
         val top = check("Stamp at top", prefs.getBoolean("top", false))
@@ -349,6 +353,8 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putInt("size", size.selectedItemPosition)
                     fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString()) }
                     putBoolean("urdu", urduBox.isChecked)
+                    putBoolean("keep_original", keepBox.isChecked)
+                    putBoolean("stamp_video", videoBox.isChecked)
                     putInt("template", template.selectedItemPosition)
                     putString("org", orgInput.text.toString().trim())
                 }.apply()
@@ -451,7 +457,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         val buffer = image.planes[0].buffer
         val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
         val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
-        write("${id}_original.jpg", "Pictures", original)
+        val keep = prefs.getBoolean("keep_original", true)
+        if (keep) write("${id}_original.jpg", "Pictures", original)
 
         var full = BitmapFactory.decodeByteArray(original, 0, original.size)!!
         val r = image.cropRect
@@ -467,10 +474,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
             fields.joinToString(",") { it.first } + ",original_sha256,stamped_sha256\n")
         val row = listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
-            fields.indices.map { detail(it) } + listOf(hash(original), hash(stamped))
+            fields.indices.map { detail(it) } + listOf(if (keep) hash(original) else "", hash(stamped))
         records.appendText(row.joinToString(",") { "\"" + (it?.toString() ?: "").replace("\"", "\"\"") + "\"" } + "\n")
         log(visit, "photo", id)
-        toast("Photo and original saved")
+        toast(if (keep) "Photo and original saved" else "Photo saved")
     }
 
     @SuppressLint("MissingPermission")
@@ -481,18 +488,20 @@ class MainActivity : ComponentActivity(), LocationListener {
         val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(v).build()
         val visit = activeVisit()
+        cleanVideo = !prefs.getBoolean("stamp_video", true)
         try {
             recording = camera.startRecording(out, AudioConfig.create(granted(RECORD_AUDIO)),
                 ContextCompat.getMainExecutor(this)) { event ->
                 if (event is VideoRecordEvent.Finalize) {
                     recording = null
+                    cleanVideo = false
                     videoButton.setImageResource(R.drawable.btn_record)
                     if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
                     toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
                 }
             }
             videoButton.setImageResource(R.drawable.btn_stop)
-        } catch (e: Exception) { toast("Recording failed: ${e.message}") }
+        } catch (e: Exception) { cleanVideo = false; toast("Recording failed: ${e.message}") }
     }
 
     @SuppressLint("MissingPermission")

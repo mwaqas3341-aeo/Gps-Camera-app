@@ -56,3 +56,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Remaining: Urdu for menus, messages and all switches; template preview; default logo file.
 
 - Built (27 Dec): in-app gallery replaces opening the phone viewer: photos, videos, originals, share, delete, details. Remaining: date/location filters, search, favourites, batch actions. Shows only files saved by this installation on Android 10+.
+
+- Built (27 Dec): options to keep the original photo (default on) and to stamp videos (default on). Remaining: saving a video both stamped and unstamped from one recording.
