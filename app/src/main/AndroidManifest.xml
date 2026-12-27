@@ -18,5 +18,6 @@
         <activity android:name=".GalleryActivity" android:exported="false"/>
         <activity android:name=".MapActivity" android:exported="false"/>
         <activity android:name=".OfflineMapActivity" android:exported="false"/>
+        <activity android:name=".VisitsActivity" android:exported="false"/>
     </application>
 </manifest>

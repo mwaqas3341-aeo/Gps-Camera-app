@@ -7,7 +7,7 @@ class Shot(val id: String, val lat: Double?, val lon: Double?, val accuracy: Str
            val school: String, val emis: String, val type: String, val hash: String, var visit: String = "")
 
 object Records {
-    private fun csv(f: File): List<List<String>> {
+    fun csv(f: File): List<List<String>> {
         if (!f.exists()) return emptyList()
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()

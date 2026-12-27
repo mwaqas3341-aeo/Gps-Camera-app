@@ -74,3 +74,7 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): CSV is the only export; GPX and the Settings entry to the in-app gallery removed.
 
 - Changed (27 Dec): Settings is a full screen with sections (officer and school, watermark, photo and video, language, about); custom switches show only for the Custom template.
+
+## Phase 5 (27 Dec 2026), in progress, not yet phone tested
+- Built: before and after photos in a visit, past visits list, side-by-side comparison.
+- Remaining: PIN lock, visit routes, database, testing on Android 5 to 16. PDF report: to be confirmed (only CSV export requested).

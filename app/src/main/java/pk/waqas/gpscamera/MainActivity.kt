@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val drawThread = HandlerThread("stamp").apply { start() }
     private val worker = Executors.newSingleThreadExecutor()
     private var torch = false
+    private var tag: String? = null
     @Volatile private var cleanVideo = false
     private val visits by lazy { File(filesDir, "visits.csv") }
     private lateinit var visitButton: ImageButton
@@ -201,7 +202,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             .setTitle(t("Poor or no GPS", "جی پی ایس کمزور ہے"))
             .setMessage(t("Wait for a better location, or take the photo now?", "بہتر مقام کا انتظار کریں یا ابھی تصویر لیں؟"))
             .setPositiveButton(t("Take anyway", "ابھی لیں")) { _, _ -> count(seconds) }
-            .setNegativeButton(t("Wait", "انتظار"), null).show()
+            .setNegativeButton(t("Wait", "انتظار")) { _, _ -> tag = null }.show()
     }
 
     private fun count(left: Int) {
@@ -568,11 +569,15 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     private fun visitMenu() {
         val id = activeVisit()
-        val items = if (id == null) arrayOf("Start visit", "Export visit log")
-            else arrayOf("Add observation", "Add finding", "Add follow-up", "Complete visit", "Export visit log")
+        val items = if (id == null) arrayOf("Start visit", "Past visits", "Export visit log")
+            else arrayOf("Take BEFORE photo", "Take AFTER photo", "Add observation", "Add finding", "Add follow-up",
+                "Complete visit", "Past visits", "Export visit log")
         android.app.AlertDialog.Builder(this).setTitle(id ?: "Inspection visit").setItems(items) { _, i ->
             when (val item = items[i]) {
                 "Export visit log" -> exportCsv(true)
+                "Past visits" -> open(android.content.Intent(this, VisitsActivity::class.java))
+                "Take BEFORE photo" -> { tag = "before"; shoot() }
+                "Take AFTER photo" -> { tag = "after"; shoot() }
                 "Start visit" -> ask("Visit title and purpose") { title ->
                     val new = "V_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                     prefs.edit().putString("active", new).apply()
@@ -610,9 +615,11 @@ class MainActivity : ComponentActivity(), LocationListener {
         val l = fix?.let { Location(it) }
         val at = Date()
         val visit = activeVisit()
+        val mark = tag
+        tag = null
         camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                try { save(image, l, at, visit) }
+                try { save(image, l, at, visit, mark) }
                 catch (e: Exception) { toast("Photo failed: ${e.message}") }
                 catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
                 finally { image.close() }
@@ -639,7 +646,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             fields.indices.map { detail(it) } + listOf(originalHash, stampedHash)))
     }
 
-    private fun save(image: ImageProxy, l: Location?, at: Date, visit: String?) {
+    private fun save(image: ImageProxy, l: Location?, at: Date, visit: String?, mark: String?) {
         val buffer = image.planes[0].buffer
         val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
         val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
@@ -659,6 +666,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
         record(id, at, l, if (keep) hash(original) else "", hash(stamped))
         log(visit, "photo", id)
+        if (mark != null) log(visit, mark, id)
         toast(if (keep) "Photo and original saved" else "Photo saved")
     }
 
@@ -712,6 +720,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         status.removeCallbacks(ticker)
         countdown?.let { status.removeCallbacks(it) }
         countdown = null
+        tag = null
         (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         super.onPause()
     }
