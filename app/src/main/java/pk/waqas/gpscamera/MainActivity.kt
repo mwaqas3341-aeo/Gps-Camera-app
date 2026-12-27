@@ -215,6 +215,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val video = icon(R.drawable.btn_record, t("Video", "ویڈیو"), 68) { toggleVideo() }
         videoButton = video.second
         val gallery = icon(R.drawable.ic_gallery, t("Gallery", "گیلری"), 56) { openGallery() }
+        galleryButton = gallery.second
         val capture = bar(gallery, video,
             icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 88) { shoot() },
             icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 56) { flip() })
@@ -479,6 +480,42 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     private fun open(intent: android.content.Intent) {
         try { startActivity(intent) } catch (e: Exception) { toast("No app can open this") }
+    }
+
+    private lateinit var galleryButton: ImageButton
+
+    // Round thumbnail of the latest photo or video on the Gallery button
+    private fun showLast() {
+        val saved = prefs.getString("last", null) ?: return
+        kotlin.concurrent.thread {
+            val picture = try {
+                val uri = android.net.Uri.parse(saved)
+                val source = if (prefs.getBoolean("last_video", false)) {
+                    val reader = android.media.MediaMetadataRetriever()
+                    try { reader.setDataSource(this, uri); reader.frameAtTime } finally { reader.release() }
+                } else contentResolver.openInputStream(uri)!!.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 })
+                }
+                source?.let {
+                    val side = minOf(it.width, it.height)
+                    val round = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                    paint.shader = BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                        setLocalMatrix(Matrix().apply { setTranslate((side - it.width) / 2f, (side - it.height) / 2f) })
+                    }
+                    val canvas = Canvas(round)
+                    canvas.drawCircle(side / 2f, side / 2f, side / 2f, paint)
+                    paint.shader = null; paint.style = Paint.Style.STROKE
+                    paint.color = Color.WHITE; paint.strokeWidth = side / 20f
+                    canvas.drawCircle(side / 2f, side / 2f, side / 2f - side / 40f, paint)
+                    round
+                }
+            } catch (e: Throwable) { null } // deleted file: keep the plain icon
+            runOnUiThread {
+                if (picture != null) galleryButton.setImageBitmap(picture)
+                else galleryButton.setImageResource(R.drawable.ic_gallery)
+            }
+        }
     }
 
     private fun openGallery() {
@@ -900,7 +937,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val v = values("image/jpeg", folder).apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
         contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
-        prefs.edit().putString("last", uri.toString()).apply()
+        prefs.edit().putString("last", uri.toString()).putBoolean("last_video", false).apply()
     }
 
     private fun hash(b: ByteArray) =
@@ -938,6 +975,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
         record(id, at, l, if (keep) hash(original) else "", hash(stamped))
         log(visit, "photo", id)
+        showLast()
         if (mark != null) log(visit, mark, id)
         toast(if (keep) "Photo and original saved" else "Photo saved")
     }
@@ -965,6 +1003,11 @@ class MainActivity : ComponentActivity(), LocationListener {
                     recording = null
                     cleanVideo = false
                     videoButton.setImageResource(R.drawable.btn_record)
+                    if (!event.hasError()) {
+                        prefs.edit().putString("last", event.outputResults.outputUri.toString())
+                            .putBoolean("last_video", true).apply()
+                        showLast()
+                    }
                     if (!event.hasError()) record(videoId, started, startFix, "", "")
                     if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
                     toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
@@ -981,6 +1024,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     override fun onResume() {
         super.onResume()
         status.post(ticker)
+        showLast()
         val sensors = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
         sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)?.let {
             sensors.registerListener(compass, it, android.hardware.SensorManager.SENSOR_DELAY_UI)

@@ -94,3 +94,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (27 Dec): draw on a photo (pen, arrow, measurement, circle, text; saved as a copy), quick project/notes box on camera, project/reference/notes in file name, coordinate formats (decimal, N/E, DMS, UTM), compass direction, PDF report (latest 60 photos) and KMZ export. None phone tested.
 
 - Changed (27 Dec): Gallery replaces the Visit button (Visits and Offline map are under More); bigger icons; map button is now Open Google Maps. Waiting for Conota screen recordings from the owner.
+
+- Built (27 Dec): Gallery button shows a thumbnail of the latest photo or video; not yet phone tested.
