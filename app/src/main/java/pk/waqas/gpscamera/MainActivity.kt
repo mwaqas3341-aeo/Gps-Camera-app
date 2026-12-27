@@ -144,18 +144,47 @@ class MainActivity : ComponentActivity(), LocationListener {
                 text = if (paused) t("Resume", "جاری") else t("Pause", "وقفہ")
             }
         }
-        val zoom = SeekBar(this).apply {
-            max = 100; contentDescription = "Zoom"
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(b: SeekBar, value: Int, user: Boolean) { if (user) camera.setLinearZoom(value / 100f) }
-                override fun onStartTrackingTouch(b: SeekBar) {}
-                override fun onStopTrackingTouch(b: SeekBar) {}
-            })
+        preview.controller?.isPinchToZoomEnabled = true
+        val zoom = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x66000000); cornerRadius = 30 * dp
+            }
+        }
+        camera.zoomState.observe(this) { state ->
+            val levels = listOf(state.minZoomRatio, 1f, 2f, 5f)
+                .filter { it >= state.minZoomRatio && it <= state.maxZoomRatio }.distinct().sorted()
+            val now = state.zoomRatio
+            val active = levels.lastOrNull { it <= now + 0.01f }
+            fun name(r: Float) = String.format(Locale.US, "%.1f", r).removeSuffix(".0") + "x"
+            if (zoom.childCount != levels.size) {
+                zoom.removeAllViews()
+                repeat(levels.size) {
+                    zoom.addView(TextView(this).apply { gravity = Gravity.CENTER; textSize = 13f },
+                        LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()).apply {
+                            setMargins((3 * dp).toInt(), 0, (3 * dp).toInt(), 0)
+                        })
+                }
+            }
+            levels.forEachIndexed { index, level ->
+                val chip = zoom.getChildAt(index) as TextView
+                val on = level == active
+                chip.text = name(if (on) now else level)
+                chip.setTextColor(if (on) Color.BLACK else Color.WHITE)
+                chip.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(if (on) orange else 0x88000000.toInt())
+                }
+                chip.setOnClickListener { camera.setZoomRatio(level) }
+            }
         }
         val view = FrameLayout(this).apply {
             addView(preview)
             addView(grid)
-            addView(zoom, FrameLayout.LayoutParams(-1, (48 * dp).toInt(), Gravity.BOTTOM))
+            addView(zoom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = (12 * dp).toInt()
+            })
             addView(pauseButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         }
         status = TextView(this).apply {

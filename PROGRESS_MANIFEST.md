@@ -82,3 +82,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): general-purpose app. No education defaults; neutral labels (site, reference, area). Offline map still covers Pakistan only.
 
 - Changed (27 Dec): Details button holds live GPS information and all optional details (moved out of Settings); top status line removed (icon colour shows GPS state, line appears only while recording); timer menu Off/3/5/8/10 s; exported CSV opens after saving.
+
+- Changed (27 Dec): zoom slider replaced by round level buttons (1x, 2x, 5x, wide where supported) and pinch zoom; not yet phone tested.
