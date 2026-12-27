@@ -22,6 +22,10 @@ class GalleryActivity : ComponentActivity() {
     private var all = listOf<Item>()
     private var shown = listOf<Item>()
     private var filter = 0
+    private var search = ""
+    private var shots = mapOf<String, Shot>()
+    private val prefs by lazy { getSharedPreferences("gallery", MODE_PRIVATE) }
+    private val favourites get() = prefs.getStringSet("fav", emptySet()) ?: emptySet()
     private val worker = Executors.newFixedThreadPool(2)
     private lateinit var grid: GridView
     private lateinit var empty: TextView
@@ -30,7 +34,7 @@ class GalleryActivity : ComponentActivity() {
         super.onCreate(state)
         val spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@GalleryActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Stamped photos and videos", "Photos", "Videos", "Original photos"))
+                listOf("Stamped photos and videos", "Photos", "Videos", "Original photos", "Favourites"))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, position: Int, id: Long) {
                     filter = position; show()
@@ -39,18 +43,51 @@ class GalleryActivity : ComponentActivity() {
             }
         }
         empty = TextView(this).apply { text = "Nothing here yet"; gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
+        val box = EditText(this).apply {
+            hint = "Search: school, EMIS, visit, date (yyyymmdd)"; setSingleLine()
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable) { search = e.toString().trim(); show() }
+                override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+            })
+        }
+        val shareAll = Button(this).apply { text = "Share all shown"; setOnClickListener { shareShown() } }
         grid = GridView(this).apply {
             numColumns = 3; horizontalSpacing = 4; verticalSpacing = 4
             setOnItemClickListener { _, _, i, _ -> view(shown[i]) }
+            setOnItemLongClickListener { _, _, i, _ -> favourite(shown[i]); true }
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             addView(spinner)
+            addView(box)
+            addView(shareAll)
             addView(empty)
             addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         load()
+    }
+
+    private fun shot(item: Item) = shots[item.name.substringBefore("_original").substringBefore("_stamped")]
+
+    private fun favourite(item: Item) {
+        val set = favourites.toMutableSet()
+        val added = set.add(item.name)
+        if (!added) set.remove(item.name)
+        prefs.edit().putStringSet("fav", set).apply()
+        toast(if (added) "Added to favourites" else "Removed from favourites")
+        show()
+    }
+
+    private fun shareShown() {
+        if (shown.isEmpty()) return
+        if (shown.size > 30) return toast("Narrow the search to 30 files or fewer")
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+            .setType(if (shown.all { !it.video }) "image/jpeg" else "*/*")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(shown.map { it.uri }))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, "Share ${shown.size} files"))
     }
 
     private fun load() {
@@ -69,16 +106,20 @@ class GalleryActivity : ComponentActivity() {
             } catch (e: Exception) { toast("Cannot read media: ${e.message}") }
         }
         all = found.sortedByDescending { it.added }
+        shots = Records.load(this)
         show()
     }
 
     private fun show() {
         shown = all.filter {
             val original = it.name.contains("_original")
-            when (filter) {
+            val info = shot(it)
+            val words = it.name + " " + if (info == null) "" else "${info.school} ${info.emis} ${info.type} ${info.visit}"
+            words.contains(search, true) && when (filter) {
                 1 -> !it.video && !original
                 2 -> it.video
                 3 -> original
+                4 -> it.name in favourites
                 else -> !original
             }
         }
@@ -158,7 +199,10 @@ class GalleryActivity : ComponentActivity() {
 
     private fun details(item: Item) {
         val date = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date(item.added * 1000))
-        AlertDialog.Builder(this).setTitle(item.name).setMessage("Saved $date").setPositiveButton("OK", null).show()
+        AlertDialog.Builder(this).setTitle(item.name).setMessage("Saved $date" + (shot(item)?.let {
+            "\nLocation: ${it.lat ?: "none"}, ${it.lon ?: ""}\nAccuracy: ${it.accuracy} m\nSchool: ${it.school}" +
+            "\nEMIS: ${it.emis}\nVisit: ${it.visit}\nSHA-256 (stamped): ${it.hash}"
+        } ?: "")).setPositiveButton("OK", null).show()
     }
 
     private fun delete(item: Item, viewer: Dialog) {

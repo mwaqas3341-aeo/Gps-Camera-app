@@ -277,11 +277,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     private fun openGallery() = open(android.content.Intent(this, GalleryActivity::class.java))
 
-    private fun openMap() {
-        val l = fix ?: return toast(t("Getting Location", "مقام تلاش ہو رہا ہے"))
-        open(android.content.Intent(android.content.Intent.ACTION_VIEW,
-            android.net.Uri.parse("geo:${l.latitude},${l.longitude}?q=${l.latitude},${l.longitude}")))
-    }
+    private fun openMap() = open(android.content.Intent(this, MapActivity::class.java))
 
     private fun checkUpdate() {
         val repo = "mwaqas3341-aeo/Gps-Camera-app"

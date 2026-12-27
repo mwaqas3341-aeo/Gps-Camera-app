@@ -62,3 +62,7 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 ## Phase 3 (27 Dec 2026), not yet phone tested
 - Built: flash Off/Auto/On, torch, timer 3/5/10 s, grid, zoom slider, video pause/resume and duration, address on the stamp (needs internet), weak-GPS warning before photos.
 - Remaining: video and photo quality choice, location track during video, capture sound and vibration, low-storage warning.
+
+## Phase 4 (27 Dec 2026), not yet phone tested
+- Built: gallery search (school, EMIS, visit, date), favourites (long press), share all shown, photo details with location and hash; map screen with photo pins and date filter (OpenStreetMap, needs internet).
+- Remaining: database, video pins and video details, location-based filter, visit routes, GPX.
