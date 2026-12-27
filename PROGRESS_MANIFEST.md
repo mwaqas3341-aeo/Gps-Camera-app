@@ -66,3 +66,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 ## Phase 4 (27 Dec 2026), not yet phone tested
 - Built: gallery search (school, EMIS, visit, date), favourites (long press), share all shown, photo details with location and hash; map screen with photo pins and date filter (OpenStreetMap, needs internet).
 - Remaining: database, video pins and video details, location-based filter, visit routes, GPX.
+
+- Built (27 Dec): offline map inside the app (Mapsforge, OpenStreetMap Pakistan file, about 190 MB, downloaded once) with capture pins; video records for details, search and map; GPX export of capture points. Phase 4 remaining: database, location filter, visit routes.

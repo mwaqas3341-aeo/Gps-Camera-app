@@ -35,7 +35,7 @@ object Records {
         }
         val log = csv(File(context.filesDir, "visits.csv")).filter { it.size >= 4 }
         val titles = log.filter { it[2] == "started" }.associate { it[0] to it[3] }
-        log.filter { it[2] == "photo" }.forEach { shots[it[3]]?.visit = titles[it[0]].orEmpty() }
+        log.filter { it[2] == "photo" || it[2] == "video" }.forEach { shots[it[3].substringBefore("_video")]?.visit = titles[it[0]].orEmpty() }
         return shots
     }
 }

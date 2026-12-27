@@ -63,13 +63,16 @@ class GalleryActivity : ComponentActivity() {
             addView(spinner)
             addView(box)
             addView(shareAll)
+            addView(Button(this@GalleryActivity).apply {
+                text = "Export locations (GPX)"; setOnClickListener { gpx.launch("geoproof_points.gpx") }
+            })
             addView(empty)
             addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         load()
     }
 
-    private fun shot(item: Item) = shots[item.name.substringBefore("_original").substringBefore("_stamped")]
+    private fun shot(item: Item) = shots[item.name.substringBefore("_original").substringBefore("_stamped").substringBefore("_video")]
 
     private fun favourite(item: Item) {
         val set = favourites.toMutableSet()
@@ -88,6 +91,18 @@ class GalleryActivity : ComponentActivity() {
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(shown.map { it.uri }))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, "Share ${shown.size} files"))
+    }
+
+    private val gpx = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        if (uri != null) try {
+            val points = Records.load(this).values.filter { it.lat != null && it.lon != null }.sortedBy { it.id }
+            val body = points.joinToString("") { "<wpt lat=\"${it.lat}\" lon=\"${it.lon}\"><name>${it.id}</name></wpt>\n" }
+            contentResolver.openOutputStream(uri)!!.use {
+                it.write("<?xml version=\"1.0\"?>\n<gpx version=\"1.1\" creator=\"GPS Camera\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n$body</gpx>\n".toByteArray())
+            }
+            toast("${points.size} points exported")
+        } catch (e: Exception) { toast("Export failed: ${e.message}") }
     }
 
     private fun load() {

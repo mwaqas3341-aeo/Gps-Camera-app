@@ -277,7 +277,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     private fun openGallery() = open(android.content.Intent(this, GalleryActivity::class.java))
 
-    private fun openMap() = open(android.content.Intent(this, MapActivity::class.java))
+    private fun openMap() = open(android.content.Intent(this, OfflineMapActivity::class.java))
 
     private fun checkUpdate() {
         val repo = "mwaqas3341-aeo/Gps-Camera-app"
@@ -559,6 +559,14 @@ class MainActivity : ComponentActivity(), LocationListener {
     private fun hash(b: ByteArray) =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    @Synchronized
+    private fun record(id: String, at: Date, l: Location?, originalHash: String, stampedHash: String) {
+        if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
+            fields.joinToString(",") { it.first } + ",original_sha256,stamped_sha256\n")
+        records.appendText(csvRow(listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
+            fields.indices.map { detail(it) } + listOf(originalHash, stampedHash)))
+    }
+
     private fun save(image: ImageProxy, l: Location?, at: Date, visit: String?) {
         val buffer = image.planes[0].buffer
         val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
@@ -577,11 +585,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val stamped = out.toByteArray()
         write("${id}_stamped.jpg", "Pictures", stamped)
 
-        if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
-            fields.joinToString(",") { it.first } + ",original_sha256,stamped_sha256\n")
-        val row = listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
-            fields.indices.map { detail(it) } + listOf(if (keep) hash(original) else "", hash(stamped))
-        records.appendText(row.joinToString(",") { "\"" + (it?.toString() ?: "").replace("\"", "\"\"") + "\"" } + "\n")
+        record(id, at, l, if (keep) hash(original) else "", hash(stamped))
         log(visit, "photo", id)
         toast(if (keep) "Photo and original saved" else "Photo saved")
     }
@@ -591,6 +595,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         recording?.let { it.stop(); return }
         if (effect == null || !canSave()) return toast("Camera or storage is not ready")
         val v = values("video/mp4", "Movies")
+        val started = Date()
+        val startFix = fix?.let { Location(it) }
+        val videoId = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(started)
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "${videoId}_video.mp4")
         val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(v).build()
         val visit = activeVisit()
@@ -605,6 +613,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                     recording = null
                     cleanVideo = false
                     videoButton.setImageResource(R.drawable.btn_record)
+                    if (!event.hasError()) record(videoId, started, startFix, "", "")
                     if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
                     toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
                 }
