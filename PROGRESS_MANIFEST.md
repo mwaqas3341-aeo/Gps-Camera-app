@@ -98,3 +98,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (27 Dec): Gallery button shows a thumbnail of the latest photo or video; not yet phone tested.
 
 - Built (27 Dec): compact corner stamp (four positions), text colour, logo size, background darkness; not yet phone tested. Next: camera screen layout, stamp order and captions, photo options, first-start setup. Own icons only.
+
+- Changed (27 Dec): camera screen has Options (side panel), project name bar with GPS dot, and Settings on top; Gallery, Video, Photo, Google Maps at the bottom; lower navigation row removed. Not yet phone tested.

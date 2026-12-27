@@ -120,7 +120,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
         val detailsCell = icon(R.drawable.ic_info, t("Details", "تفصیل"), 46) { details() }
         detailsButton = detailsCell.second
-        val top = bar(flashCell,
+        val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip() }
+        val tools = listOf(switchCell, flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 torch = !torch; camera.enableTorch(torch)
                 if (torch) it.setColorFilter(orange) else it.clearColorFilter()
@@ -194,20 +195,22 @@ class MainActivity : ComponentActivity(), LocationListener {
                 chip.setOnClickListener { camera.setZoomRatio(level) }
             }
         }
+        val panel = ScrollView(this).apply {
+            visibility = android.view.View.GONE
+            setBackgroundColor(0xB0000000.toInt())
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                tools.forEach { addView(it.first, LinearLayout.LayoutParams((86 * dp).toInt(), -2).apply { topMargin = (6 * dp).toInt() }) }
+            })
+        }
         val view = FrameLayout(this).apply {
             addView(preview)
             addView(grid)
             addView(zoom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 bottomMargin = (12 * dp).toInt()
             })
-            addView(TextView(this@MainActivity).apply {
-                fun caption() = prefs.getString("project", "").orEmpty().ifEmpty { "+ Project / notes" }
-                text = caption(); setTextColor(Color.WHITE); maxLines = 1; textSize = 13f
-                setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(0x88000000.toInt()); cornerRadius = 20 * dp }
-                setOnClickListener { quickNotes { text = caption() } }
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins((8 * dp).toInt(), (8 * dp).toInt(), 0, 0) })
             addView(pauseButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+            addView(panel, FrameLayout.LayoutParams(-2, -1, Gravity.START))
         }
         status = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 13f; setBackgroundColor(0xFF121212.toInt())
@@ -218,12 +221,33 @@ class MainActivity : ComponentActivity(), LocationListener {
         galleryButton = gallery.second
         val capture = bar(gallery, video,
             icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 88) { shoot() },
-            icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 56) { flip() })
-        val home = icon(R.drawable.ic_camera, t("Camera", "کیمرہ"), 46) { }
-        home.second.setColorFilter(orange)
-        val nav = bar(home,
-            icon(R.drawable.ic_map, t("Open Google Maps", "گوگل میپس کھولیں"), 46) { openMap() },
-            icon(R.drawable.ic_settings, t("Settings", "ترتیبات"), 46) { settings() })
+            icon(R.drawable.ic_map, t("Open Google Maps", "گوگل میپس کھولیں"), 56) { openMap() })
+        fun caption() = prefs.getString("project", "").orEmpty().ifEmpty { t("Add project name", "منصوبے کا نام") }
+        val project = TextView(this).apply {
+            text = caption(); setTextColor(Color.WHITE); textSize = 14f; maxLines = 1; gravity = Gravity.CENTER
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF2A2A2A.toInt()); cornerRadius = 22 * dp }
+            setOnClickListener { quickNotes { text = caption() } }
+        }
+        gpsDot = TextView(this).apply { text = "● GPS"; textSize = 11f; gravity = Gravity.CENTER }
+        val options = icon(R.drawable.ic_settings, t("Options", "اختیارات"), 40) {
+            val show = panel.visibility != android.view.View.VISIBLE
+            panel.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            if (show) it.setColorFilter(orange) else it.clearColorFilter()
+        }
+        val setup = icon(R.drawable.ic_gear, t("Settings", "ترتیبات"), 40) { settings() }
+        val top = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xFF121212.toInt())
+            setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+            addView(options.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(project, -1, -2)
+                addView(gpsDot, -1, -2)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(setup.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2))
+        }
         window.decorView.layoutDirection =
             if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
         logo = loadLogo()
@@ -235,7 +259,6 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(status)
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(capture)
-            addView(nav)
         })
         bigCount = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 200f; setTextColor(Color.WHITE)
@@ -253,6 +276,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     private lateinit var status: TextView
     private lateinit var bigCount: TextView
     private lateinit var detailsButton: ImageButton
+    private lateinit var gpsDot: TextView
 
     private fun liveText(): String {
         val l = fix ?: return t("Getting Location", "مقام تلاش ہو رہا ہے")
@@ -451,6 +475,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
             }
             detailsButton.setColorFilter(color)
+            gpsDot.setTextColor(color)
             status.visibility = if (recording == null) android.view.View.GONE else android.view.View.VISIBLE
             status.setTextColor(Color.RED)
             status.text = String.format(Locale.US, "%s %02d:%02d", if (paused) "❚❚" else "● REC", elapsed / 60, elapsed % 60)
