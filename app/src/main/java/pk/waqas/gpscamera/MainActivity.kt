@@ -84,13 +84,66 @@ class MainActivity : ComponentActivity(), LocationListener {
             setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
             cells.forEach { addView(it.first, LinearLayout.LayoutParams(0, -2, 1f)) }
         }
-        val top = bar(
-            icon(R.drawable.ic_torch, t("Torch", "ٹارچ"), 40) {
+        fun label(c: Pair<LinearLayout, ImageButton>, text: String) { (c.first.getChildAt(1) as TextView).text = text }
+        val grid = object : android.view.View(this) {
+            val line = Paint().apply { color = 0x88FFFFFF.toInt(); strokeWidth = 2f }
+            override fun onDraw(c: Canvas) {
+                for (i in 1..2) {
+                    c.drawLine(width * i / 3f, 0f, width * i / 3f, height.toFloat(), line)
+                    c.drawLine(0f, height * i / 3f, width.toFloat(), height * i / 3f, line)
+                }
+            }
+        }.apply { visibility = android.view.View.GONE }
+        val modes = listOf(ImageCapture.FLASH_MODE_OFF to "Off", ImageCapture.FLASH_MODE_AUTO to "Auto",
+            ImageCapture.FLASH_MODE_ON to "On")
+        var flashAt = 0
+        lateinit var flashCell: Pair<LinearLayout, ImageButton>
+        flashCell = icon(R.drawable.ic_torch, t("Flash", "فلیش") + " Off", 36) {
+            flashAt = (flashAt + 1) % 3
+            camera.imageCaptureFlashMode = modes[flashAt].first
+            label(flashCell, t("Flash", "فلیش") + " " + modes[flashAt].second)
+        }
+        lateinit var timerCell: Pair<LinearLayout, ImageButton>
+        timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 36) {
+            seconds = when (seconds) { 0 -> 3; 3 -> 5; 5 -> 10; else -> 0 }
+            label(timerCell, t("Timer", "ٹائمر") + if (seconds == 0) " Off" else " ${seconds}s")
+        }
+        val top = bar(flashCell,
+            icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 36) {
                 torch = !torch; camera.enableTorch(torch)
                 if (torch) it.setColorFilter(orange) else it.clearColorFilter()
                 torchButton = it
             },
-            icon(R.drawable.ic_export, t("Export", "ایکسپورٹ"), 40) { exportCsv(false) })
+            timerCell,
+            icon(R.drawable.ic_grid, t("Grid", "گرڈ"), 36) {
+                val show = grid.visibility != android.view.View.VISIBLE
+                grid.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+                if (show) it.setColorFilter(orange) else it.clearColorFilter()
+            },
+            icon(R.drawable.ic_export, t("Export", "ایکسپورٹ"), 36) { exportCsv(false) })
+        pauseButton = Button(this).apply {
+            text = t("Pause", "وقفہ"); visibility = android.view.View.GONE
+            setOnClickListener {
+                val r = recording ?: return@setOnClickListener
+                paused = !paused
+                if (paused) r.pause() else r.resume()
+                text = if (paused) t("Resume", "جاری") else t("Pause", "وقفہ")
+            }
+        }
+        val zoom = SeekBar(this).apply {
+            max = 100; contentDescription = "Zoom"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: SeekBar, value: Int, user: Boolean) { if (user) camera.setLinearZoom(value / 100f) }
+                override fun onStartTrackingTouch(b: SeekBar) {}
+                override fun onStopTrackingTouch(b: SeekBar) {}
+            })
+        }
+        val view = FrameLayout(this).apply {
+            addView(preview)
+            addView(grid)
+            addView(zoom, FrameLayout.LayoutParams(-1, (48 * dp).toInt(), Gravity.BOTTOM))
+            addView(pauseButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+        }
         status = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 13f; setBackgroundColor(0xFF121212.toInt())
         }
@@ -100,7 +153,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val video = icon(R.drawable.btn_record, t("Video", "ویڈیو"), 60) { toggleVideo() }
         videoButton = video.second
         val capture = bar(visit, video,
-            icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 76) { takePhoto() },
+            icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 76) { shoot() },
             icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 48) { flip() })
         val home = icon(R.drawable.ic_camera, t("Camera", "کیمرہ"), 36) { }
         home.second.setColorFilter(orange)
@@ -117,7 +170,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             setBackgroundColor(Color.BLACK)
             addView(top)
             addView(status)
-            addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(capture)
             addView(nav)
         })
@@ -129,6 +182,52 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     private lateinit var status: TextView
     @Volatile private var logo: Bitmap? = null
+    private lateinit var pauseButton: Button
+    private var paused = false
+    private var seconds = 0
+    private var elapsed = 0L
+    private var countdown: Runnable? = null
+    @Volatile private var address: Pair<Location, String>? = null
+    private var lookedUp = 0L
+    private var looking = false
+
+    private fun poor(l: Location?) = l == null || !l.hasAccuracy() || l.accuracy > 30 ||
+        SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos > 15_000_000_000L
+
+    private fun shoot() {
+        if (countdown != null) return
+        if (!poor(fix)) return count(seconds)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(t("Poor or no GPS", "جی پی ایس کمزور ہے"))
+            .setMessage(t("Wait for a better location, or take the photo now?", "بہتر مقام کا انتظار کریں یا ابھی تصویر لیں؟"))
+            .setPositiveButton(t("Take anyway", "ابھی لیں")) { _, _ -> count(seconds) }
+            .setNegativeButton(t("Wait", "انتظار"), null).show()
+    }
+
+    private fun count(left: Int) {
+        if (left == 0) { countdown = null; takePhoto(); return }
+        val next = Runnable { count(left - 1) }
+        countdown = next
+        toast("$left")
+        status.postDelayed(next, 1000)
+    }
+
+    private fun lookup(l: Location) {
+        val old = address
+        val now = SystemClock.elapsedRealtime()
+        if (looking || now - lookedUp < 10_000 || (old != null && old.first.distanceTo(l) < 30) || !Geocoder.isPresent()) return
+        looking = true; lookedUp = now
+        val at = Location(l)
+        kotlin.concurrent.thread {
+            try {
+                @Suppress("DEPRECATION")
+                val found = Geocoder(this, Locale.ENGLISH).getFromLocation(at.latitude, at.longitude, 1)
+                found?.firstOrNull()?.getAddressLine(0)?.let { address = at to it }
+            } catch (_: Exception) { } // offline: coordinates are still saved
+            finally { looking = false }
+        }
+    }
+
     private val urdu get() = prefs.getBoolean("urdu", false)
     private fun t(en: String, ur: String) = if (urdu) ur else en
 
@@ -145,7 +244,9 @@ class MainActivity : ComponentActivity(), LocationListener {
             }
             val accuracy = if (l != null && l.hasAccuracy()) "  ±${l.accuracy.toInt()} m" else ""
             status.setTextColor(color)
-            status.text = "$label$accuracy  |  " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date())
+            val rec = if (recording == null) "" else String.format(Locale.US, "%s %02d:%02d  |  ",
+                if (paused) "❚❚" else "● REC", elapsed / 60, elapsed % 60)
+            status.text = "$rec$label$accuracy  |  " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date())
             status.postDelayed(this, 1000)
         }
     }
@@ -246,7 +347,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     private val items = listOf("Name and designation", "School and EMIS", "Markaz, Tehsil, District",
-        "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background")
+        "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address")
 
     private fun on(item: String): Boolean {
         val i = items.indexOf(item)
@@ -283,6 +384,15 @@ class MainActivity : ComponentActivity(), LocationListener {
                 age > 15 -> "OLD FIX ${age}s"
                 !l.hasAccuracy() || l.accuracy > 30 -> "WEAK GPS"
                 else -> ""
+            }
+            val place = address
+            if (on(items[9]) && place != null && place.first.distanceTo(l) < 50) {
+                var row = ""
+                for (part in place.second.split(", ")) {
+                    if (row.isNotEmpty() && row.length + part.length > 45) { lines += "$row,"; row = part }
+                    else row = if (row.isEmpty()) part else "$row, $part"
+                }
+                lines += row
             }
             if (on(items[4])) lines += String.format(Locale.US, "%.6f, %.6f", l.latitude, l.longitude)
             add(if (on(items[5])) String.format(Locale.US, "Accuracy %.0f m", l.accuracy) else "",
@@ -492,7 +602,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         try {
             recording = camera.startRecording(out, AudioConfig.create(granted(RECORD_AUDIO)),
                 ContextCompat.getMainExecutor(this)) { event ->
+                if (event is VideoRecordEvent.Status) elapsed = event.recordingStats.recordedDurationNanos / 1_000_000_000
                 if (event is VideoRecordEvent.Finalize) {
+                    pauseButton.visibility = android.view.View.GONE
+                    paused = false
                     recording = null
                     cleanVideo = false
                     videoButton.setImageResource(R.drawable.btn_record)
@@ -501,6 +614,9 @@ class MainActivity : ComponentActivity(), LocationListener {
                 }
             }
             videoButton.setImageResource(R.drawable.btn_stop)
+            elapsed = 0; paused = false
+            pauseButton.text = t("Pause", "وقفہ")
+            pauseButton.visibility = android.view.View.VISIBLE
         } catch (e: Exception) { cleanVideo = false; toast("Recording failed: ${e.message}") }
     }
 
@@ -517,6 +633,8 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     override fun onPause() {
         status.removeCallbacks(ticker)
+        countdown?.let { status.removeCallbacks(it) }
+        countdown = null
         (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         super.onPause()
     }
@@ -532,6 +650,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val old = fix
         if (old == null || l.provider == LocationManager.GPS_PROVIDER || l.accuracy <= old.accuracy ||
             l.elapsedRealtimeNanos - old.elapsedRealtimeNanos > 10_000_000_000L) fix = l
+        fix?.let { lookup(it) }
     }
     // Android 10 and older call these, so they must exist
     override fun onProviderEnabled(provider: String) {}
