@@ -96,3 +96,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): Gallery replaces the Visit button (Visits and Offline map are under More); bigger icons; map button is now Open Google Maps. Waiting for Conota screen recordings from the owner.
 
 - Built (27 Dec): Gallery button shows a thumbnail of the latest photo or video; not yet phone tested.
+
+- Built (27 Dec): compact corner stamp (four positions), text colour, logo size, background darkness; not yet phone tested. Next: camera screen layout, stamp order and captions, photo options, first-start setup. Own icons only.

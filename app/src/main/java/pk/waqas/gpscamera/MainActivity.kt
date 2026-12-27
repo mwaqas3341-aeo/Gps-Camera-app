@@ -683,26 +683,32 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (on(items[7])) lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
         if (lines.isEmpty()) return
         var size = minOf(w, h) / listOf(44f, 34f, 26f)[prefs.getInt("size", 1)]
-        paint.textSize = size
         val mark = logo
-        val box = if (mark == null) 0f else minOf(w, h) * 0.16f
-        val widest = lines.maxOf { paint.measureText(it) }
-        if (widest > w - 3 * size - box) size *= (w - 3 * size - box) / widest
+        val box = if (mark == null) 0f else minOf(w, h) * listOf(0.10f, 0.16f, 0.24f)[prefs.getInt("logo_size", 1)]
         paint.textSize = size
-        val height = maxOf(size * (lines.size * 1.4f + 0.8f), box * 1.2f)
-        val y = if (prefs.getBoolean("top", false)) 0f else h - height
-        if (on(items[8])) {
-            paint.color = 0x99000000.toInt()
-            c.drawRect(0f, y, w, y + height, paint)
+        val room = w - 4 * size - box
+        var widest = lines.maxOf { paint.measureText(it) }
+        if (widest > room) { size *= room / widest; paint.textSize = size; widest = lines.maxOf { paint.measureText(it) } }
+        val pad = size * 0.6f
+        val height = maxOf(size * (lines.size * 1.4f) + pad * 1.4f, box + pad * 2)
+        val boxWidth = widest + pad * 2 + if (mark == null) 0f else box + pad
+        val corner = prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0)
+        val x = if (corner % 2 == 0) pad else w - pad - boxWidth
+        val y = if (corner < 2) h - pad - height else pad
+        val dim = prefs.getInt("dim", 60)
+        if (on(items[8]) && dim > 0) {
+            paint.color = Color.argb(dim * 255 / 100, 0, 0, 0)
+            c.drawRoundRect(RectF(x, y, x + boxWidth, y + height), pad, pad, paint)
         } else paint.setShadowLayer(size / 8, 0f, 0f, Color.BLACK)
-        paint.color = Color.WHITE
+        paint.color = listOf(Color.WHITE, Color.YELLOW, orange, Color.CYAN, Color.BLACK)[prefs.getInt("colour", 0)]
+        var textX = x + pad
         if (mark != null) {
             val scale = box / maxOf(mark.width, mark.height)
-            val left = w - size - mark.width * scale
             val up = y + (height - mark.height * scale) / 2
-            c.drawBitmap(mark, null, RectF(left, up, w - size, up + mark.height * scale), paint)
+            c.drawBitmap(mark, null, RectF(textX, up, textX + mark.width * scale, up + mark.height * scale), paint)
+            textX += box + pad
         }
-        lines.forEachIndexed { i, t -> c.drawText(t, size, y + size * (i * 1.4f + 1.4f), paint) }
+        lines.forEachIndexed { i, t -> c.drawText(t, textX, y + pad * 0.4f + size * (i * 1.4f + 1.2f), paint) }
     }
 
     private fun settings() {
@@ -771,7 +777,15 @@ class MainActivity : ComponentActivity(), LocationListener {
                 t("Detailed", "تفصیلی"), t("Custom", "اپنی پسند")), prefs.getInt("template", 1))
         val size = mark.choice(t("Text size", "حروف کا سائز"),
             listOf("Small", "Medium", "Large"), prefs.getInt("size", 1))
-        val top = mark.toggle(t("Stamp at top", "مہر اوپر"), prefs.getBoolean("top", false))
+        val cornerBox = mark.choice(t("Position", "مقام"),
+            listOf("Bottom left", "Bottom right", "Top left", "Top right"),
+            prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0))
+        val colourBox = mark.choice(t("Text colour", "حروف کا رنگ"),
+            listOf("White", "Yellow", "Orange", "Cyan", "Black"), prefs.getInt("colour", 0))
+        val logoBox = mark.choice(t("Logo size", "لوگو کا سائز"),
+            listOf("Small", "Medium", "Large"), prefs.getInt("logo_size", 1))
+        mark.caption(t("Background darkness", "پس منظر کی گہرائی"))
+        val dimBar = SeekBar(this).apply { max = 100; progress = prefs.getInt("dim", 60); mark.addView(this, -1, px(48)) }
         mark.addView(Button(this).apply {
             text = t("Choose logo", "لوگو منتخب کریں"); setOnClickListener { pickLogo.launch("image/*") }
         })
@@ -817,7 +831,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     fields.forEachIndexed { i, f -> putString(f.first, personInputs[i].text.toString().trim()) }
                     putString("dept", deptInput.text.toString().trim())
                     putString("org", orgInput.text.toString().trim())
-                    putBoolean("top", top.isChecked)
+                    putInt("corner", cornerBox.selectedItemPosition)
+                    putInt("colour", colourBox.selectedItemPosition)
+                    putInt("logo_size", logoBox.selectedItemPosition)
+                    putInt("dim", dimBar.progress)
                     putInt("size", size.selectedItemPosition)
                     putBoolean("urdu", urduBox.isChecked)
                     putBoolean("keep_original", keepBox.isChecked)
