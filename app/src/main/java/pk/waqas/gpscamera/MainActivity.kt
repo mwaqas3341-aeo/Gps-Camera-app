@@ -217,6 +217,13 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(capture)
             addView(nav)
         })
+        bigCount = TextView(this).apply {
+            gravity = Gravity.CENTER; textSize = 200f; setTextColor(Color.WHITE)
+            setTypeface(typeface, Typeface.BOLD)
+            setBackgroundColor(0x55000000); setShadowLayer(24f, 0f, 0f, Color.BLACK)
+            visibility = android.view.View.GONE
+        }
+        addContentView(bigCount, FrameLayout.LayoutParams(-1, -1))
         val wanted = mutableListOf(CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT <= 28) wanted += WRITE_EXTERNAL_STORAGE
         ask.launch(wanted.toTypedArray())
@@ -224,6 +231,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     private lateinit var status: TextView
+    private lateinit var bigCount: TextView
     private lateinit var detailsButton: ImageButton
 
     private fun liveText(): String {
@@ -294,10 +302,11 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     private fun count(left: Int) {
-        if (left == 0) { countdown = null; takePhoto(); return }
+        if (left == 0) { countdown = null; bigCount.visibility = android.view.View.GONE; takePhoto(); return }
         val next = Runnable { count(left - 1) }
         countdown = next
-        toast("$left")
+        bigCount.text = "$left"
+        bigCount.visibility = android.view.View.VISIBLE
         status.postDelayed(next, 1000)
     }
 
@@ -818,6 +827,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         status.removeCallbacks(ticker)
         countdown?.let { status.removeCallbacks(it) }
         countdown = null
+        bigCount.visibility = android.view.View.GONE
         tag = null
         (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         super.onPause()
