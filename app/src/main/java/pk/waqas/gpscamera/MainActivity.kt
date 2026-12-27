@@ -543,12 +543,37 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
     }
 
+    // Opens the gallery app the person picked; Google Photos is never chosen for them
     private fun openGallery() {
-        try {
-            startActivity(android.content.Intent.makeMainSelectorActivity(
-                android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_GALLERY)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) { open(android.content.Intent(this, GalleryActivity::class.java)) }
+        val saved = prefs.getString("gallery_app", null)
+        val intent = saved?.let { packageManager.getLaunchIntentForPackage(it) }
+        if (intent == null) chooseGallery() else open(intent)
+    }
+
+    private fun chooseGallery() {
+        val view = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(
+            android.net.Uri.parse("content://media/external/images/media/1"), "image/*")
+        val gallery = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_APP_GALLERY)
+        val known = listOf("com.vivo.gallery", "com.sec.android.gallery3d", "com.miui.gallery",
+            "com.coloros.gallery3d", "com.android.gallery3d", "com.huawei.photos", "com.transsion.gallery", "com.gallery20")
+        val found = (known + (packageManager.queryIntentActivities(gallery, 0) +
+            packageManager.queryIntentActivities(view, 0)).map { it.activityInfo.packageName })
+            .distinct()
+            .filter { it != packageName && it != "com.google.android.apps.photos" &&
+                packageManager.getLaunchIntentForPackage(it) != null }
+        if (found.isEmpty()) return open(android.content.Intent(this, GalleryActivity::class.java))
+        val names = found.map {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(it, 0)).toString()
+        } + "GPS Camera gallery"
+        android.app.AlertDialog.Builder(this).setTitle(t("Open photos with", "تصاویر کس ایپ میں کھولیں"))
+            .setItems(names.toTypedArray()) { _, i ->
+                if (i == found.size) open(android.content.Intent(this, GalleryActivity::class.java))
+                else {
+                    prefs.edit().putString("gallery_app", found[i]).apply()
+                    openGallery()
+                }
+            }.show()
     }
 
     private fun openMap() {
@@ -827,6 +852,9 @@ class MainActivity : ComponentActivity(), LocationListener {
         val media = section(t("PHOTO AND VIDEO", "تصویر اور ویڈیو"))
         val keepBox = media.toggle(t("Also save original photo", "اصل تصویر بھی محفوظ کریں"),
             prefs.getBoolean("keep_original", true))
+        media.addView(Button(this).apply {
+            text = t("Choose gallery app", "گیلری ایپ منتخب کریں"); setOnClickListener { chooseGallery() }
+        })
         val qualityBox = media.choice(t("Video quality", "ویڈیو کا معیار"),
             listOf("480p (small files)", "720p", "1080p (large files)"), prefs.getInt("quality", 1))
         val videoBox = media.toggle(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))

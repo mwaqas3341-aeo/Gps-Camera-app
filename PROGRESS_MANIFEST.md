@@ -100,3 +100,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (27 Dec): compact corner stamp (four positions), text colour, logo size, background darkness; not yet phone tested. Next: camera screen layout, stamp order and captions, photo options, first-start setup. Own icons only.
 
 - Changed (27 Dec): camera screen has Options (side panel), project name bar with GPS dot, and Settings on top; Gallery, Video, Photo, Google Maps at the bottom; lower navigation row removed. Not yet phone tested.
+
+- Fixed (27 Dec): Gallery button no longer lets Android open Google Photos; you pick the gallery app once (change it in Settings). Not yet phone tested.
