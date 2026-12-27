@@ -54,3 +54,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built: Camera, Gallery, Map, Settings bar; GPS status line; templates Standard, Professional, Detailed, Custom; logo chosen in Settings; organisation text; Urdu for main screen and part of Settings; name "GPS Camera".
 - Basic for now: Gallery opens the last photo in the phone's viewer; Map opens the current location in a map app (both get full screens in phase 4).
 - Remaining: Urdu for menus, messages and all switches; template preview; default logo file.
+
+- Built (27 Dec): in-app gallery replaces opening the phone viewer: photos, videos, originals, share, delete, details. Remaining: date/location filters, search, favourites, batch actions. Shows only files saved by this installation on Android 10+.

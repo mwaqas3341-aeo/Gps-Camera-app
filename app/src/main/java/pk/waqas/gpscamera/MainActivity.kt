@@ -173,14 +173,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         try { startActivity(intent) } catch (e: Exception) { toast("No app can open this") }
     }
 
-    private fun openGallery() {
-        val last = prefs.getString("last", null)
-        open(if (last == null) android.content.Intent.makeMainSelectorActivity(
-                android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_GALLERY)
-            else android.content.Intent(android.content.Intent.ACTION_VIEW)
-                .setDataAndType(android.net.Uri.parse(last), "image/*")
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
-    }
+    private fun openGallery() = open(android.content.Intent(this, GalleryActivity::class.java))
 
     private fun openMap() {
         val l = fix ?: return toast(t("Getting Location", "مقام تلاش ہو رہا ہے"))
