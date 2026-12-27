@@ -84,33 +84,108 @@ class MainActivity : ComponentActivity(), LocationListener {
             cells.forEach { addView(it.first, LinearLayout.LayoutParams(0, -2, 1f)) }
         }
         val top = bar(
-            icon(R.drawable.ic_settings, "Settings", 44) { settings() },
-            icon(R.drawable.ic_torch, "Torch", 44) {
+            icon(R.drawable.ic_torch, t("Torch", "ٹارچ"), 40) {
                 torch = !torch; camera.enableTorch(torch)
                 if (torch) it.setColorFilter(orange) else it.clearColorFilter()
                 torchButton = it
             },
-            icon(R.drawable.ic_export, "Export", 44) { exportCsv(false) })
-        val visit = icon(R.drawable.ic_visit, "Visit", 48) { visitMenu() }
+            icon(R.drawable.ic_export, t("Export", "ایکسپورٹ"), 40) { exportCsv(false) })
+        status = TextView(this).apply {
+            gravity = Gravity.CENTER; textSize = 13f; setBackgroundColor(0xFF121212.toInt())
+        }
+        val visit = icon(R.drawable.ic_visit, t("Visit", "معائنہ"), 48) { visitMenu() }
         visitButton = visit.second
         if (activeVisit() != null) visitButton.setColorFilter(orange)
-        val video = icon(R.drawable.btn_record, "Video", 60) { toggleVideo() }
+        val video = icon(R.drawable.btn_record, t("Video", "ویڈیو"), 60) { toggleVideo() }
         videoButton = video.second
-        val bottom = bar(visit, video,
-            icon(R.drawable.btn_shutter, "Photo", 76) { takePhoto() },
-            icon(R.drawable.ic_flip, "Switch", 48) { flip() })
+        val capture = bar(visit, video,
+            icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 76) { takePhoto() },
+            icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 48) { flip() })
+        val home = icon(R.drawable.ic_camera, t("Camera", "کیمرہ"), 36) { }
+        home.second.setColorFilter(orange)
+        val nav = bar(home,
+            icon(R.drawable.ic_gallery, t("Gallery", "گیلری"), 36) { openGallery() },
+            icon(R.drawable.ic_map, t("Map", "نقشہ"), 36) { openMap() },
+            icon(R.drawable.ic_settings, t("Settings", "ترتیبات"), 36) { settings() })
+        window.decorView.layoutDirection =
+            if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+        logo = loadLogo()
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             setBackgroundColor(Color.BLACK)
             addView(top)
+            addView(status)
             addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(bottom)
+            addView(capture)
+            addView(nav)
         })
         val wanted = mutableListOf(CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT <= 28) wanted += WRITE_EXTERNAL_STORAGE
         ask.launch(wanted.toTypedArray())
         checkUpdate()
+    }
+
+    private lateinit var status: TextView
+    @Volatile private var logo: Bitmap? = null
+    private val urdu get() = prefs.getBoolean("urdu", false)
+    private fun t(en: String, ur: String) = if (urdu) ur else en
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            val l = fix
+            val age = if (l == null) 0L else (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
+            val (label, color) = when {
+                !granted(ACCESS_FINE_LOCATION) && !granted(ACCESS_COARSE_LOCATION) ->
+                    t("Location Unavailable", "مقام دستیاب نہیں") to Color.RED
+                l == null || age > 15 -> t("Getting Location", "مقام تلاش ہو رہا ہے") to Color.YELLOW
+                !l.hasAccuracy() || l.accuracy > 30 -> t("Poor Accuracy", "کم درستگی") to orange
+                else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
+            }
+            val accuracy = if (l != null && l.hasAccuracy()) "  ±${l.accuracy.toInt()} m" else ""
+            status.setTextColor(color)
+            status.text = "$label$accuracy  |  " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date())
+            status.postDelayed(this, 1000)
+        }
+    }
+
+    private val pickLogo = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) try {
+            contentResolver.openInputStream(uri)!!.use { input ->
+                File(filesDir, "logo").outputStream().use { input.copyTo(it) }
+            }
+            logo = loadLogo()
+            toast(if (logo == null) "That file is not a picture" else "Logo saved")
+        } catch (e: Exception) { toast("Logo failed: ${e.message}") }
+    }
+
+    private fun loadLogo(): Bitmap? {
+        val path = File(filesDir, "logo").path
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, o)
+        if (o.outWidth <= 0) return null
+        o.inSampleSize = maxOf(1, maxOf(o.outWidth, o.outHeight) / 512)
+        o.inJustDecodeBounds = false
+        return BitmapFactory.decodeFile(path, o)
+    }
+
+    private fun open(intent: android.content.Intent) {
+        try { startActivity(intent) } catch (e: Exception) { toast("No app can open this") }
+    }
+
+    private fun openGallery() {
+        val last = prefs.getString("last", null)
+        open(if (last == null) android.content.Intent.makeMainSelectorActivity(
+                android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_GALLERY)
+            else android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(android.net.Uri.parse(last), "image/*")
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
+    private fun openMap() {
+        val l = fix ?: return toast(t("Getting Location", "مقام تلاش ہو رہا ہے"))
+        open(android.content.Intent(android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("geo:${l.latitude},${l.longitude}?q=${l.latitude},${l.longitude}")))
     }
 
     private fun checkUpdate() {
@@ -125,7 +200,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 if (latest > installed) runOnUiThread {
                     if (!isFinishing) android.app.AlertDialog.Builder(this)
                         .setTitle("Update available")
-                        .setMessage(release.optString("body").ifEmpty { "A new version of GeoProof Pro is ready." })
+                        .setMessage(release.optString("body").ifEmpty { "A new version of GPS Camera is ready." })
                         .setPositiveButton("Update") { _, _ ->
                             try {
                                 startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
@@ -179,7 +254,17 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val items = listOf("Name and designation", "School and EMIS", "Markaz, Tehsil, District",
         "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background")
 
-    private fun on(item: String) = prefs.getBoolean("show_$item", true)
+    private fun on(item: String): Boolean {
+        val i = items.indexOf(item)
+        return when (prefs.getInt("template", 1)) {
+            0 -> i == 4 || i == 7 || i == 8
+            1 -> i != 6
+            2 -> true
+            else -> prefs.getBoolean("show_$item", true)
+        }
+    }
+
+    private fun org() = prefs.getString("org", "Assistant Education Officer, Markaz Fateh Pur").orEmpty()
 
     private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
 
@@ -190,6 +275,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             val t = parts.filter { it.isNotEmpty() }.joinToString("  |  ")
             if (t.isNotEmpty()) lines += t
         }
+        if (prefs.getInt("template", 1) != 0) add(org())
         if (on(items[0])) add(detail(0), detail(1))
         if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "EMIS " + detail(6))
         if (on(items[2])) add(if (detail(2).isEmpty()) "" else "Markaz " + detail(2), detail(3), detail(4))
@@ -213,16 +299,24 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (lines.isEmpty()) return
         var size = minOf(w, h) / listOf(44f, 34f, 26f)[prefs.getInt("size", 1)]
         paint.textSize = size
+        val mark = logo
+        val box = if (mark == null) 0f else minOf(w, h) * 0.16f
         val widest = lines.maxOf { paint.measureText(it) }
-        if (widest > w - 2 * size) size *= (w - 2 * size) / widest
+        if (widest > w - 3 * size - box) size *= (w - 3 * size - box) / widest
         paint.textSize = size
-        val height = size * (lines.size * 1.4f + 0.8f)
+        val height = maxOf(size * (lines.size * 1.4f + 0.8f), box * 1.2f)
         val y = if (prefs.getBoolean("top", false)) 0f else h - height
         if (on(items[8])) {
             paint.color = 0x99000000.toInt()
             c.drawRect(0f, y, w, y + height, paint)
         } else paint.setShadowLayer(size / 8, 0f, 0f, Color.BLACK)
         paint.color = Color.WHITE
+        if (mark != null) {
+            val scale = box / maxOf(mark.width, mark.height)
+            val left = w - size - mark.width * scale
+            val up = y + (height - mark.height * scale) / 2
+            c.drawBitmap(mark, null, RectF(left, up, w - size, up + mark.height * scale), paint)
+        }
         lines.forEachIndexed { i, t -> c.drawText(t, size, y + size * (i * 1.4f + 1.4f), paint) }
     }
 
@@ -230,7 +324,19 @@ class MainActivity : ComponentActivity(), LocationListener {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 10, 40, 10) }
         fun check(label: String, value: Boolean) =
             CheckBox(this).apply { text = label; isChecked = value; box.addView(this) }
-        val shows = items.map { check(it, on(it)) }
+        val urduBox = check("اردو / Urdu", urdu)
+        val template = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
+                    t("Detailed", "تفصیلی"), t("Custom (switches below)", "اپنی پسند")))
+            setSelection(prefs.getInt("template", 1))
+            box.addView(this)
+        }
+        box.addView(Button(this).apply {
+            text = t("Choose logo", "لوگو منتخب کریں"); setOnClickListener { pickLogo.launch("image/*") }
+        })
+        val orgInput = EditText(this).apply { hint = "Organisation"; setText(org()); box.addView(this) }
+        val shows = items.map { check(it, prefs.getBoolean("show_$it", true)) }
         val top = check("Stamp at top", prefs.getBoolean("top", false))
         val size = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
@@ -241,16 +347,20 @@ class MainActivity : ComponentActivity(), LocationListener {
         val inputs = fields.mapIndexed { i, f ->
             EditText(this).apply { hint = f.first; setText(detail(i)); setSingleLine(); box.addView(this) }
         }
-        android.app.AlertDialog.Builder(this).setTitle("Settings")
+        android.app.AlertDialog.Builder(this).setTitle(t("Settings", "ترتیبات"))
             .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(t("Save", "محفوظ کریں")) { _, _ ->
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
                     putBoolean("top", top.isChecked)
                     putInt("size", size.selectedItemPosition)
                     fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString()) }
+                    putBoolean("urdu", urduBox.isChecked)
+                    putInt("template", template.selectedItemPosition)
+                    putString("org", orgInput.text.toString().trim())
                 }.apply()
-            }.setNegativeButton("Cancel", null).show()
+                if (recording == null) recreate()
+            }.setNegativeButton(t("Cancel", "منسوخ"), null).show()
     }
 
     private fun activeVisit(): String? = prefs.getString("active", null)
@@ -338,6 +448,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val v = values("image/jpeg", folder).apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
         contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+        prefs.edit().putString("last", uri.toString()).apply()
     }
 
     private fun hash(b: ByteArray) =
@@ -394,6 +505,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     @SuppressLint("MissingPermission")
     override fun onResume() {
         super.onResume()
+        status.post(ticker)
         val manager = (getSystemService(LOCATION_SERVICE) as LocationManager)
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             try { if (p in manager.allProviders) manager.requestLocationUpdates(p, 1000L, 0f, this) }
@@ -402,6 +514,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     override fun onPause() {
+        status.removeCallbacks(ticker)
         (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         super.onPause()
     }

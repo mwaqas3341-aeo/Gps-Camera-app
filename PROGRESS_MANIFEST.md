@@ -1,4 +1,4 @@
-# GeoProof Pro: Progress Manifest
+# GPS Camera: Progress Manifest
 
 Professional GPS Camera & Field Documentation. Last updated: 26 Dec 2026.
 Update this file with every change.
@@ -45,6 +45,12 @@ Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. 
 - Not yet tested: school/EMIS/visit type, Export, camera switch, torch, offline use, Android 5.
 
 ## Phases
-See `SPEC.md`. Phase 1 (analysis) done; phase 2 next.
+See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 
 - To test: 32-bit (ARM32 / x86) phone, photo and video (no ABI filter in the build).
+
+
+## Phase 2 (27 Dec 2026), not yet phone tested
+- Built: Camera, Gallery, Map, Settings bar; GPS status line; templates Standard, Professional, Detailed, Custom; logo chosen in Settings; organisation text; Urdu for main screen and part of Settings; name "GPS Camera".
+- Basic for now: Gallery opens the last photo in the phone's viewer; Map opens the current location in a map app (both get full screens in phase 4).
+- Remaining: Urdu for menus, messages and all switches; template preview; default logo file.

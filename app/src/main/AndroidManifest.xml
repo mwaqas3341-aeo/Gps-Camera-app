@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
-    <application android:label="GeoProof Pro" android:theme="@style/App" android:icon="@drawable/ic_app">
+    <application android:label="GPS Camera" android:supportsRtl="true" android:theme="@style/App" android:icon="@drawable/ic_app">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
