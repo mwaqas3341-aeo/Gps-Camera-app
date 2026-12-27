@@ -38,7 +38,6 @@ class MainActivity : ComponentActivity(), LocationListener {
     private var tag: String? = null
     @Volatile private var cleanVideo = false
     private val visits by lazy { File(filesDir, "visits.csv") }
-    private lateinit var visitButton: ImageButton
     private var exportVisits = false
     private val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
     private val records by lazy { File(filesDir, "records.csv") }
@@ -67,7 +66,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 setImageResource(image)
                 setBackgroundColor(Color.TRANSPARENT)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                val pad = if (size > 50) 0 else (10 * dp).toInt()
+                val pad = if (size >= 68) 0 else (6 * dp).toInt()
                 setPadding(pad, pad, pad, pad)
                 contentDescription = label
                 setOnClickListener { action(this) }
@@ -76,7 +75,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 addView(button, LinearLayout.LayoutParams((size * dp).toInt(), (size * dp).toInt()))
-                addView(TextView(this@MainActivity).apply { text = label; setTextColor(Color.WHITE); textSize = 11f; gravity = Gravity.CENTER })
+                addView(TextView(this@MainActivity).apply { text = label; setTextColor(Color.WHITE); textSize = 12f; gravity = Gravity.CENTER })
             }
             return cell to button
         }
@@ -100,13 +99,13 @@ class MainActivity : ComponentActivity(), LocationListener {
             ImageCapture.FLASH_MODE_ON to "On")
         var flashAt = 0
         lateinit var flashCell: Pair<LinearLayout, ImageButton>
-        flashCell = icon(R.drawable.ic_torch, t("Flash", "فلیش") + " Off", 36) {
+        flashCell = icon(R.drawable.ic_torch, t("Flash", "فلیش") + " Off", 46) {
             flashAt = (flashAt + 1) % 3
             camera.imageCaptureFlashMode = modes[flashAt].first
             label(flashCell, t("Flash", "فلیش") + " " + modes[flashAt].second)
         }
         lateinit var timerCell: Pair<LinearLayout, ImageButton>
-        timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 36) { anchor ->
+        timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 46) { anchor ->
             val choices = listOf(0, 3, 5, 8, 10)
             PopupMenu(this, anchor).apply {
                 choices.forEachIndexed { i, c -> menu.add(0, i, i, if (c == 0) "Off" else "$c seconds") }
@@ -119,28 +118,30 @@ class MainActivity : ComponentActivity(), LocationListener {
                 }
             }.show()
         }
-        val detailsCell = icon(R.drawable.ic_info, t("Details", "تفصیل"), 36) { details() }
+        val detailsCell = icon(R.drawable.ic_info, t("Details", "تفصیل"), 46) { details() }
         detailsButton = detailsCell.second
         val top = bar(flashCell,
-            icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 36) {
+            icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 torch = !torch; camera.enableTorch(torch)
                 if (torch) it.setColorFilter(orange) else it.clearColorFilter()
                 torchButton = it
             },
             timerCell,
-            icon(R.drawable.ic_grid, t("Grid", "گرڈ"), 36) {
+            icon(R.drawable.ic_grid, t("Grid", "گرڈ"), 46) {
                 val show = grid.visibility != android.view.View.VISIBLE
                 grid.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
                 if (show) it.setColorFilter(orange) else it.clearColorFilter()
             },
             detailsCell,
-            icon(R.drawable.ic_export, t("More", "مزید"), 36) { anchor ->
+            icon(R.drawable.ic_export, t("More", "مزید"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo")
+                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map")
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
                             0 -> exportCsv(false)
+                            4 -> visitMenu()
+                            5 -> open(android.content.Intent(this@MainActivity, OfflineMapActivity::class.java))
                             3 -> open(android.content.Intent(this@MainActivity, AnnotateActivity::class.java))
                             else -> open(android.content.Intent(this@MainActivity, ReportActivity::class.java)
                                 .putExtra("kind", if (it.itemId == 1) "pdf" else "kmz"))
@@ -211,20 +212,17 @@ class MainActivity : ComponentActivity(), LocationListener {
         status = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 13f; setBackgroundColor(0xFF121212.toInt())
         }
-        val visit = icon(R.drawable.ic_visit, t("Visit", "دورہ"), 48) { visitMenu() }
-        visitButton = visit.second
-        if (activeVisit() != null) visitButton.setColorFilter(orange)
-        val video = icon(R.drawable.btn_record, t("Video", "ویڈیو"), 60) { toggleVideo() }
+        val video = icon(R.drawable.btn_record, t("Video", "ویڈیو"), 68) { toggleVideo() }
         videoButton = video.second
-        val capture = bar(visit, video,
-            icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 76) { shoot() },
-            icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 48) { flip() })
-        val home = icon(R.drawable.ic_camera, t("Camera", "کیمرہ"), 36) { }
+        val gallery = icon(R.drawable.ic_gallery, t("Gallery", "گیلری"), 56) { openGallery() }
+        val capture = bar(gallery, video,
+            icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 88) { shoot() },
+            icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 56) { flip() })
+        val home = icon(R.drawable.ic_camera, t("Camera", "کیمرہ"), 46) { }
         home.second.setColorFilter(orange)
         val nav = bar(home,
-            icon(R.drawable.ic_gallery, t("Gallery", "گیلری"), 36) { openGallery() },
-            icon(R.drawable.ic_map, t("Map", "نقشہ"), 36) { openMap() },
-            icon(R.drawable.ic_settings, t("Settings", "ترتیبات"), 36) { settings() })
+            icon(R.drawable.ic_map, t("Open Google Maps", "گوگل میپس کھولیں"), 46) { openMap() },
+            icon(R.drawable.ic_settings, t("Settings", "ترتیبات"), 46) { settings() })
         window.decorView.layoutDirection =
             if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
         logo = loadLogo()
@@ -491,7 +489,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         } catch (e: Exception) { open(android.content.Intent(this, GalleryActivity::class.java)) }
     }
 
-    private fun openMap() = open(android.content.Intent(this, OfflineMapActivity::class.java))
+    private fun openMap() {
+        val l = fix
+        val place = if (l == null) "geo:0,0" else "geo:${l.latitude},${l.longitude}?q=${l.latitude},${l.longitude}"
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(place))
+        try { startActivity(android.content.Intent(intent).setPackage("com.google.android.apps.maps")) }
+        catch (e: android.content.ActivityNotFoundException) { open(intent) }
+    }
 
     private fun checkUpdate() {
         val repo = "mwaqas3341-aeo/Gps-Camera-app"
@@ -849,12 +853,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     prefs.edit().putString("active", new).apply()
                     log(new, "started", title)
                     fields.indices.forEach { if (detail(it).isNotEmpty()) log(new, fields[it].first, detail(it)) }
-                    visitButton.setColorFilter(orange)
                 }
                 "Complete visit" -> {
                     log(id, "completed", "")
                     prefs.edit().remove("active").apply()
-                    visitButton.clearColorFilter()
                 }
                 else -> ask(item) { log(id, item.removePrefix("Add "), it) }
             }
