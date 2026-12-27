@@ -72,3 +72,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): the Gallery button opens the phone gallery; the in-app gallery (search, favourites, details, GPX) is under Settings.
 
 - Changed (27 Dec): CSV is the only export; GPX and the Settings entry to the in-app gallery removed.
+
+- Changed (27 Dec): Settings is a full screen with sections (officer and school, watermark, photo and video, language, about); custom switches show only for the Custom template.

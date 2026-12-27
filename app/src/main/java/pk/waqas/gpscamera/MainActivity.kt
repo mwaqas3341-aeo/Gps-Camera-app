@@ -427,38 +427,93 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     private fun settings() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 10, 40, 10) }
-        fun check(label: String, value: Boolean) =
-            CheckBox(this).apply { text = label; isChecked = value; box.addView(this) }
-        val urduBox = check("اردو / Urdu", urdu)
-        val template = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
-                    t("Detailed", "تفصیلی"), t("Custom (switches below)", "اپنی پسند")))
-            setSelection(prefs.getInt("template", 1))
-            box.addView(this)
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), px(4), px(12), px(24)) }
+        fun section(title: String): LinearLayout {
+            page.addView(TextView(this).apply {
+                text = title; setTextColor(orange); textSize = 13f
+                setTypeface(typeface, Typeface.BOLD); setPadding(px(8), px(16), px(8), px(6))
+            })
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(14), px(6), px(14), px(6))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF1E1E1E.toInt()); cornerRadius = 12 * dp
+                }
+                page.addView(this)
+            }
         }
-        box.addView(Button(this).apply {
+        fun LinearLayout.caption(label: String) = addView(TextView(this@MainActivity).apply {
+            text = label; setTextColor(Color.LTGRAY); textSize = 12f; setPadding(px(4), px(8), 0, 0)
+        })
+        fun LinearLayout.toggle(label: String, value: Boolean) = Switch(this@MainActivity).apply {
+            text = label; isChecked = value; textSize = 15f; setTextColor(Color.WHITE)
+            minHeight = px(48); this@toggle.addView(this, -1, -2)
+        }
+        fun LinearLayout.choice(label: String, options: List<String>, selected: Int): Spinner {
+            caption(label)
+            return Spinner(this@MainActivity).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
+                setSelection(selected); minimumHeight = px(48); this@choice.addView(this, -1, -2)
+            }
+        }
+        fun LinearLayout.input(label: String, value: String): EditText {
+            caption(label)
+            return EditText(this@MainActivity).apply {
+                setText(value); setSingleLine(); textSize = 15f; this@input.addView(this, -1, -2)
+            }
+        }
+
+        val officer = section(t("OFFICER AND SCHOOL", "افسر اور اسکول"))
+        val orgInput = officer.input("Organisation", org())
+        val inputs = fields.mapIndexed { i, f -> officer.input(f.first, detail(i)) }
+
+        val mark = section(t("WATERMARK", "واٹر مارک"))
+        val template = mark.choice(t("Template", "سانچہ"),
+            listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
+                t("Detailed", "تفصیلی"), t("Custom", "اپنی پسند")), prefs.getInt("template", 1))
+        val size = mark.choice(t("Text size", "حروف کا سائز"),
+            listOf("Small", "Medium", "Large"), prefs.getInt("size", 1))
+        val top = mark.toggle(t("Stamp at top", "مہر اوپر"), prefs.getBoolean("top", false))
+        mark.addView(Button(this).apply {
             text = t("Choose logo", "لوگو منتخب کریں"); setOnClickListener { pickLogo.launch("image/*") }
         })
-        val keepBox = check(t("Also save original photo (no stamp)", "اصل تصویر بھی محفوظ کریں"),
+        val custom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; mark.addView(this) }
+        custom.caption(t("Show on stamp", "مہر پر دکھائیں"))
+        val shows = items.map { custom.toggle(it, prefs.getBoolean("show_$it", true)) }
+        template.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
+                custom.visibility = if (position == 3) android.view.View.VISIBLE else android.view.View.GONE
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+
+        val media = section(t("PHOTO AND VIDEO", "تصویر اور ویڈیو"))
+        val keepBox = media.toggle(t("Also save original photo", "اصل تصویر بھی محفوظ کریں"),
             prefs.getBoolean("keep_original", true))
-        val videoBox = check(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))
-        val orgInput = EditText(this).apply { hint = "Organisation"; setText(org()); box.addView(this) }
-        val shows = items.map { check(it, prefs.getBoolean("show_$it", true)) }
-        val top = check("Stamp at top", prefs.getBoolean("top", false))
-        val size = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Small text", "Medium text", "Large text"))
-            setSelection(prefs.getInt("size", 1))
-            box.addView(this)
+        val videoBox = media.toggle(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))
+
+        val general = section(t("LANGUAGE", "زبان"))
+        val urduBox = general.toggle("اردو / Urdu", urdu)
+
+        val about = section(t("ABOUT", "ایپ کے بارے میں"))
+        @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
+        about.caption("GPS Camera, version $version")
+        about.caption("Photos, videos and records stay on this phone. Nothing is uploaded automatically.")
+
+        val dialog = android.app.Dialog(this, R.style.App)
+        fun barButton(label: String, action: () -> Unit) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = label; setTextColor(orange); setOnClickListener { action() }
         }
-        val inputs = fields.mapIndexed { i, f ->
-            EditText(this).apply { hint = f.first; setText(detail(i)); setSingleLine(); box.addView(this) }
-        }
-        android.app.AlertDialog.Builder(this).setTitle(t("Settings", "ترتیبات"))
-            .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(t("Save", "محفوظ کریں")) { _, _ ->
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xFF1E1E1E.toInt())
+            addView(barButton(t("Cancel", "منسوخ")) { dialog.dismiss() })
+            addView(TextView(this@MainActivity).apply {
+                text = t("Settings", "ترتیبات"); setTextColor(Color.WHITE); textSize = 19f; gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(barButton(t("Save", "محفوظ")) {
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
                     putBoolean("top", top.isChecked)
@@ -470,8 +525,19 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putInt("template", template.selectedItemPosition)
                     putString("org", orgInput.text.toString().trim())
                 }.apply()
+                dialog.dismiss()
                 if (recording == null) recreate()
-            }.setNegativeButton(t("Cancel", "منسوخ"), null).show()
+            })
+        }
+        dialog.setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            setBackgroundColor(0xFF121212.toInt())
+            layoutDirection = if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+            addView(header)
+            addView(ScrollView(this@MainActivity).apply { addView(page) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        })
+        dialog.show()
     }
 
     private fun activeVisit(): String? = prefs.getString("active", null)
