@@ -45,12 +45,6 @@ Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. 
 - Not yet tested: school/EMIS/visit type, Export, camera switch, torch, offline use, Android 5.
 
 ## Phases
-| Phase | Work | Status |
-|---|---|---|
-| 1 | Camera core: photo, video, GPS stamp, original kept, settings, camera layout, in-app updates, signed release | Built; update publishing needs setup |
-| 2 | Gallery: photos and videos, filters, search, metadata, share, delete, favourites | Next |
-| 3 | Database, officer profile, inspection sessions, before/after | Visits partly built |
-| 4 | PDF reports, CSV, JSON, ZIP, GPX, evidence hashes and audit log | CSV and photo hashes built |
-| 5 | Dashboard, GPS engine extras, map and route tracking, camera extras | Todo |
-| 6 | PIN, biometric, encrypted database, logo and themes, testing on Android 5 to 16 | Todo |
+See `SPEC.md`. Phase 1 (analysis) done; phase 2 next.
+
 - To test: 32-bit (ARM32 / x86) phone, photo and video (no ABI filter in the build).
