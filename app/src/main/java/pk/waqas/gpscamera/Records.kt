@@ -4,7 +4,8 @@ import android.content.Context
 import java.io.File
 
 class Shot(val id: String, val lat: Double?, val lon: Double?, val accuracy: String,
-           val school: String, val emis: String, val type: String, val hash: String, var visit: String = "")
+           val school: String, val emis: String, val type: String, val hash: String, var visit: String = "",
+           val project: String = "", val notes: String = "")
 
 object Records {
     fun csv(f: File): List<List<String>> {
@@ -31,7 +32,8 @@ object Records {
 
     fun load(context: Context): Map<String, Shot> {
         val shots = csv(File(context.filesDir, "records.csv")).filter { it.size >= 16 }.associate {
-            it[0] to Shot(it[0], it[2].toDoubleOrNull(), it[3].toDoubleOrNull(), it[4], it[11], it[12], it[13], it[15])
+            it[0] to Shot(it[0], it[2].toDoubleOrNull(), it[3].toDoubleOrNull(), it[4], it[11], it[12], it[13], it[15],
+                project = it.getOrNull(16).orEmpty(), notes = it.getOrNull(17).orEmpty())
         }
         val log = csv(File(context.filesDir, "visits.csv")).filter { it.size >= 4 }
         val titles = log.filter { it[2] == "started" }.associate { it[0] to it[3] }

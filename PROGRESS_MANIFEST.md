@@ -90,3 +90,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (27 Dec): personal details (including new Department) can be entered and saved in Settings as well as in Details; not yet phone tested.
 
 - Built (27 Dec): video quality 480p/720p/1080p; project name and notes with show/hide switches, on photo and video stamps and in CSV; not yet phone tested.
+
+- Built (27 Dec): draw on a photo (pen, arrow, measurement, circle, text; saved as a copy), quick project/notes box on camera, project/reference/notes in file name, coordinate formats (decimal, N/E, DMS, UTM), compass direction, PDF report (latest 60 photos) and KMZ export. None phone tested.

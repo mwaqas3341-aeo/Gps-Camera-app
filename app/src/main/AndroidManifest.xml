@@ -19,5 +19,7 @@
         <activity android:name=".MapActivity" android:exported="false"/>
         <activity android:name=".OfflineMapActivity" android:exported="false"/>
         <activity android:name=".VisitsActivity" android:exported="false"/>
+        <activity android:name=".ReportActivity" android:exported="false"/>
+        <activity android:name=".AnnotateActivity" android:exported="false" android:screenOrientation="portrait"/>
     </application>
 </manifest>

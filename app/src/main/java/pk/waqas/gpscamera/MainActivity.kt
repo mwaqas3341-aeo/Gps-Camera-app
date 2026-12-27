@@ -134,7 +134,21 @@ class MainActivity : ComponentActivity(), LocationListener {
                 if (show) it.setColorFilter(orange) else it.clearColorFilter()
             },
             detailsCell,
-            icon(R.drawable.ic_export, t("Export", "ایکسپورٹ"), 36) { exportCsv(false) })
+            icon(R.drawable.ic_export, t("More", "مزید"), 36) { anchor ->
+                PopupMenu(this, anchor).apply {
+                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo")
+                        .forEachIndexed { i, n -> menu.add(0, i, i, n) }
+                    setOnMenuItemClickListener {
+                        when (it.itemId) {
+                            0 -> exportCsv(false)
+                            3 -> open(android.content.Intent(this@MainActivity, AnnotateActivity::class.java))
+                            else -> open(android.content.Intent(this@MainActivity, ReportActivity::class.java)
+                                .putExtra("kind", if (it.itemId == 1) "pdf" else "kmz"))
+                        }
+                        true
+                    }
+                }.show()
+            })
         pauseButton = Button(this).apply {
             text = t("Pause", "وقفہ"); visibility = android.view.View.GONE
             setOnClickListener {
@@ -185,6 +199,13 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(zoom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 bottomMargin = (12 * dp).toInt()
             })
+            addView(TextView(this@MainActivity).apply {
+                fun caption() = prefs.getString("project", "").orEmpty().ifEmpty { "+ Project / notes" }
+                text = caption(); setTextColor(Color.WHITE); maxLines = 1; textSize = 13f
+                setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0x88000000.toInt()); cornerRadius = 20 * dp }
+                setOnClickListener { quickNotes { text = caption() } }
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins((8 * dp).toInt(), (8 * dp).toInt(), 0, 0) })
             addView(pauseButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         }
         status = TextView(this).apply {
@@ -248,6 +269,83 @@ class MainActivity : ComponentActivity(), LocationListener {
             SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(Date())
         ).joinToString("\n")
     }
+
+    private fun quickNotes(done: () -> Unit) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
+        fun input(key: String, hintText: String) = EditText(this).apply {
+            hint = hintText; setText(prefs.getString(key, "")); box.addView(this)
+        }
+        val project = input("project", "Project name")
+        val notes = input("notes", "Notes")
+        android.app.AlertDialog.Builder(this).setTitle("Project and notes").setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                prefs.edit().putString("project", project.text.toString().trim())
+                    .putString("notes", notes.text.toString().trim()).apply()
+                done()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    @Volatile private var heading: Float? = null
+    private val compass = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val raw = FloatArray(9); val upright = FloatArray(9); val angles = FloatArray(3)
+            android.hardware.SensorManager.getRotationMatrixFromVector(raw, e.values.copyOf(minOf(e.values.size, 4)))
+            android.hardware.SensorManager.remapCoordinateSystem(raw, android.hardware.SensorManager.AXIS_X,
+                android.hardware.SensorManager.AXIS_Z, upright)
+            android.hardware.SensorManager.getOrientation(upright, angles)
+            var degrees = Math.toDegrees(angles[0].toDouble()).toFloat()
+            fix?.let {
+                degrees += android.hardware.GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(),
+                    it.altitude.toFloat(), System.currentTimeMillis()).declination
+            }
+            if (effect != null && camera.cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) degrees += 180
+            heading = (degrees + 720) % 360
+        }
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+    }
+
+    private fun coordinates(l: Location): String {
+        val lat = l.latitude; val lon = l.longitude
+        val ns = if (lat >= 0) "N" else "S"; val ew = if (lon >= 0) "E" else "W"
+        fun dms(v: Double): String {
+            val total = Math.round(Math.abs(v) * 360000)
+            return String.format(Locale.US, "%d°%02d'%05.2f\"", total / 360000, total / 6000 % 60, total % 6000 / 100.0)
+        }
+        return when (prefs.getInt("format", 0)) {
+            1 -> String.format(Locale.US, "%.6f°%s %.6f°%s", Math.abs(lat), ns, Math.abs(lon), ew)
+            2 -> "${dms(lat)}$ns ${dms(lon)}$ew"
+            3 -> utm(lat, lon)
+            else -> String.format(Locale.US, "%.6f, %.6f", lat, lon)
+        }
+    }
+
+    private fun utm(lat: Double, lon: Double): String {
+        val a = 6378137.0; val f = 1 / 298.257223563; val k = 0.9996
+        val e2 = f * (2 - f); val ep = e2 / (1 - e2)
+        val zone = (((lon + 180) / 6).toInt() + 1).coerceAtMost(60)
+        val p = Math.toRadians(lat)
+        val n = a / Math.sqrt(1 - e2 * Math.sin(p) * Math.sin(p))
+        val t = Math.tan(p) * Math.tan(p)
+        val c = ep * Math.cos(p) * Math.cos(p)
+        val d = Math.cos(p) * Math.toRadians(lon - ((zone - 1) * 6 - 177))
+        val m = a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * p -
+            (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.sin(2 * p) +
+            (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.sin(4 * p) -
+            (35 * e2 * e2 * e2 / 3072) * Math.sin(6 * p))
+        val east = k * n * (d + (1 - t + c) * Math.pow(d, 3.0) / 6 +
+            (5 - 18 * t + t * t + 72 * c - 58 * ep) * Math.pow(d, 5.0) / 120) + 500000
+        var north = k * (m + n * Math.tan(p) * (d * d / 2 + (5 - t + 9 * c + 4 * c * c) * Math.pow(d, 4.0) / 24 +
+            (61 - 58 * t + t * t + 600 * c - 330 * ep) * Math.pow(d, 6.0) / 720))
+        if (lat < 0) north += 10000000
+        return "UTM $zone${if (lat >= 0) "N" else "S"} ${Math.round(east)}E ${Math.round(north)}N"
+    }
+
+    // Chosen details added to the end of the file name
+    private fun suffix(): String = listOf("name_project" to prefs.getString("project", ""),
+        "name_ref" to detail(6), "name_notes" to prefs.getString("notes", ""))
+        .filter { prefs.getBoolean(it.first, false) }
+        .map { it.second.orEmpty().replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(30) }
+        .filter { it.isNotEmpty() }.joinToString("") { "-$it" }
 
     private fun details() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 16) }
@@ -472,7 +570,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     private val items = listOf("Name and designation", "School and EMIS", "Markaz, Tehsil, District",
-        "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address")
+        "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address", "Compass direction")
 
     private fun on(item: String): Boolean {
         val i = items.indexOf(item)
@@ -489,7 +587,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val fieldLabels = listOf("Your name", "Role or job title", "Area", "City or town", "District",
         "Site or project name", "Reference number", "Category")
     private val itemLabels = listOf("Name and role", "Site and reference", "Area, city, district",
-        "Category", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address")
+        "Category", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address", "Compass direction")
 
     private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
 
@@ -533,7 +631,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                 }
                 lines += row
             }
-            if (on(items[4])) lines += String.format(Locale.US, "%.6f, %.6f", l.latitude, l.longitude)
+            if (on(items[4])) lines += coordinates(l)
+            val h = heading
+            if (on(items[10]) && h != null) lines += "Direction " +
+                listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((h + 22.5f) / 45).toInt() % 8] + " (${h.toInt()}°)"
             add(if (on(items[5])) String.format(Locale.US, "Accuracy %.0f m", l.accuracy) else "",
                 if (on(items[6]) && l.hasAltitude()) String.format(Locale.US, "Altitude %.0f m", l.altitude) else "",
                 flag)
@@ -615,6 +716,14 @@ class MainActivity : ComponentActivity(), LocationListener {
         val notesInput = job.input("Notes", prefs.getString("notes", "").orEmpty())
         val notesShow = job.toggle("Show notes on stamp", prefs.getBoolean("show_notes", true))
 
+        val formatBox = job.choice(t("Coordinate format", "کوآرڈینیٹ کی شکل"),
+            listOf("31.183992, 71.215608", "31.183992°N 71.215608°E", "Degrees, minutes, seconds", "UTM"),
+            prefs.getInt("format", 0))
+        job.caption("Add to file name")
+        val nameProject = job.toggle("Project name", prefs.getBoolean("name_project", false))
+        val nameRef = job.toggle("Reference number", prefs.getBoolean("name_ref", false))
+        val nameNotes = job.toggle("Notes", prefs.getBoolean("name_notes", false))
+
         val mark = section(t("WATERMARK", "واٹر مارک"))
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
@@ -673,6 +782,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putBoolean("keep_original", keepBox.isChecked)
                     putBoolean("stamp_video", videoBox.isChecked)
                     putInt("quality", qualityBox.selectedItemPosition)
+                    putInt("format", formatBox.selectedItemPosition)
+                    putBoolean("name_project", nameProject.isChecked)
+                    putBoolean("name_ref", nameRef.isChecked)
+                    putBoolean("name_notes", nameNotes.isChecked)
                     putString("project", projectInput.text.toString().trim())
                     putBoolean("show_project", projectShow.isChecked)
                     putString("notes", notesInput.text.toString().trim())
@@ -808,7 +921,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
         val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
         val keep = prefs.getBoolean("keep_original", true)
-        if (keep) write("${id}_original.jpg", "Pictures", original)
+        if (keep) write("${id}_original${suffix()}.jpg", "Pictures", original)
 
         var full = BitmapFactory.decodeByteArray(original, 0, original.size)!!
         val r = image.cropRect
@@ -819,7 +932,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val out = java.io.ByteArrayOutputStream()
         copy.compress(Bitmap.CompressFormat.JPEG, 92, out)
         val stamped = out.toByteArray()
-        write("${id}_stamped.jpg", "Pictures", stamped)
+        write("${id}_stamped${suffix()}.jpg", "Pictures", stamped)
 
         record(id, at, l, if (keep) hash(original) else "", hash(stamped))
         log(visit, "photo", id)
@@ -835,7 +948,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val started = Date()
         val startFix = fix?.let { Location(it) }
         val videoId = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(started)
-        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "${videoId}_video.mp4")
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "${videoId}_video${suffix()}.mp4")
         val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(v).build()
         val visit = activeVisit()
@@ -866,6 +979,10 @@ class MainActivity : ComponentActivity(), LocationListener {
     override fun onResume() {
         super.onResume()
         status.post(ticker)
+        val sensors = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
+        sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)?.let {
+            sensors.registerListener(compass, it, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        }
         val manager = (getSystemService(LOCATION_SERVICE) as LocationManager)
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             try { if (p in manager.allProviders) manager.requestLocationUpdates(p, 1000L, 0f, this) }
@@ -875,6 +992,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     override fun onPause() {
         status.removeCallbacks(ticker)
+        (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(compass)
         countdown?.let { status.removeCallbacks(it) }
         countdown = null
         bigCount.visibility = android.view.View.GONE
