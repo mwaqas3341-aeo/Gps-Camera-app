@@ -80,3 +80,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Remaining: PIN lock, visit routes, database, testing on Android 5 to 16. PDF report: to be confirmed (only CSV export requested).
 
 - Changed (27 Dec): general-purpose app. No education defaults; neutral labels (site, reference, area). Offline map still covers Pakistan only.
+
+- Changed (27 Dec): Details button holds live GPS information and all optional details (moved out of Settings); top status line removed (icon colour shows GPS state, line appears only while recording); timer menu Off/3/5/8/10 s; exported CSV opens after saving.

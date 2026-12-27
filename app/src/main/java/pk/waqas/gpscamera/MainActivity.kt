@@ -48,7 +48,8 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) try {
             contentResolver.openOutputStream(uri)!!.use { it.write((if (exportVisits) visits else records).readBytes()) }
-            toast("Records exported")
+            toast("File saved")
+            openFile(uri)
         } catch (e: Exception) { toast("Export failed: ${e.message}") }
     }
 
@@ -105,10 +106,21 @@ class MainActivity : ComponentActivity(), LocationListener {
             label(flashCell, t("Flash", "فلیش") + " " + modes[flashAt].second)
         }
         lateinit var timerCell: Pair<LinearLayout, ImageButton>
-        timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 36) {
-            seconds = when (seconds) { 0 -> 3; 3 -> 5; 5 -> 10; else -> 0 }
-            label(timerCell, t("Timer", "ٹائمر") + if (seconds == 0) " Off" else " ${seconds}s")
+        timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 36) { anchor ->
+            val choices = listOf(0, 3, 5, 8, 10)
+            PopupMenu(this, anchor).apply {
+                choices.forEachIndexed { i, c -> menu.add(0, i, i, if (c == 0) "Off" else "$c seconds") }
+                setOnMenuItemClickListener {
+                    seconds = choices[it.itemId]
+                    label(timerCell, t("Timer", "ٹائمر") + if (seconds == 0) " Off" else " ${seconds}s")
+                    if (seconds == 0) anchor.let { b -> (b as ImageButton).clearColorFilter() }
+                    else (anchor as ImageButton).setColorFilter(orange)
+                    true
+                }
+            }.show()
         }
+        val detailsCell = icon(R.drawable.ic_info, t("Details", "تفصیل"), 36) { details() }
+        detailsButton = detailsCell.second
         val top = bar(flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 36) {
                 torch = !torch; camera.enableTorch(torch)
@@ -121,6 +133,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 grid.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
                 if (show) it.setColorFilter(orange) else it.clearColorFilter()
             },
+            detailsCell,
             icon(R.drawable.ic_export, t("Export", "ایکسپورٹ"), 36) { exportCsv(false) })
         pauseButton = Button(this).apply {
             text = t("Pause", "وقفہ"); visibility = android.view.View.GONE
@@ -182,6 +195,52 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     private lateinit var status: TextView
+    private lateinit var detailsButton: ImageButton
+
+    private fun liveText(): String {
+        val l = fix ?: return t("Getting Location", "مقام تلاش ہو رہا ہے")
+        val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
+        val place = address
+        return listOfNotNull(
+            if (poor(l)) t("Poor Accuracy", "کم درستگی") else t("GPS Ready", "جی پی ایس تیار"),
+            String.format(Locale.US, "Latitude: %.6f\nLongitude: %.6f", l.latitude, l.longitude),
+            if (l.hasAccuracy()) "Accuracy: ${l.accuracy.toInt()} m" else null,
+            if (l.hasAltitude()) "Altitude: ${l.altitude.toInt()} m" else null,
+            "Source: ${l.provider}, ${age}s ago",
+            if (place != null && place.first.distanceTo(l) < 50) "Address: ${place.second}" else null,
+            SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(Date())
+        ).joinToString("\n")
+    }
+
+    private fun details() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 16) }
+        val live = TextView(this).apply { textSize = 15f; box.addView(this) }
+        fun input(hintText: String, value: String) = EditText(this).apply {
+            hint = hintText; setText(value); setSingleLine(); box.addView(this)
+        }
+        box.addView(TextView(this).apply {
+            text = t("Your details (all optional)", "آپ کی تفصیل (اختیاری)"); setTextColor(orange); setPadding(0, 32, 0, 0)
+        })
+        val orgInput = input("Organisation or company", org())
+        val hints = listOf("Your name", "Role or job title", "Area (e.g. Markaz)", "City or town", "District",
+            "Site or project (e.g. school)", "Reference number (e.g. EMIS)", "Category")
+        val inputs = fields.indices.map { input(hints[it], detail(it)) }
+        val tick = object : Runnable {
+            override fun run() { live.text = liveText(); live.postDelayed(this, 1000) }
+        }
+        live.text = liveText()
+        val dialog = android.app.AlertDialog.Builder(this).setTitle(t("Details", "تفصیل"))
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(t("Save", "محفوظ کریں")) { _, _ ->
+                prefs.edit().apply {
+                    putString("org", orgInput.text.toString().trim())
+                    fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString().trim()) }
+                }.apply()
+            }.setNegativeButton(t("Close", "بند کریں"), null).create()
+        dialog.setOnDismissListener { live.removeCallbacks(tick) }
+        dialog.show()
+        live.postDelayed(tick, 1000)
+    }
     @Volatile private var logo: Bitmap? = null
     private lateinit var pauseButton: Button
     private var paused = false
@@ -236,18 +295,17 @@ class MainActivity : ComponentActivity(), LocationListener {
         override fun run() {
             val l = fix
             val age = if (l == null) 0L else (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
-            val (label, color) = when {
+            val (_, color) = when {
                 !granted(ACCESS_FINE_LOCATION) && !granted(ACCESS_COARSE_LOCATION) ->
                     t("Location Unavailable", "مقام دستیاب نہیں") to Color.RED
                 l == null || age > 15 -> t("Getting Location", "مقام تلاش ہو رہا ہے") to Color.YELLOW
                 !l.hasAccuracy() || l.accuracy > 30 -> t("Poor Accuracy", "کم درستگی") to orange
                 else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
             }
-            val accuracy = if (l != null && l.hasAccuracy()) "  ±${l.accuracy.toInt()} m" else ""
-            status.setTextColor(color)
-            val rec = if (recording == null) "" else String.format(Locale.US, "%s %02d:%02d  |  ",
-                if (paused) "❚❚" else "● REC", elapsed / 60, elapsed % 60)
-            status.text = "$rec$label$accuracy  |  " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date())
+            detailsButton.setColorFilter(color)
+            status.visibility = if (recording == null) android.view.View.GONE else android.view.View.VISIBLE
+            status.setTextColor(Color.RED)
+            status.text = String.format(Locale.US, "%s %02d:%02d", if (paused) "❚❚" else "● REC", elapsed / 60, elapsed % 60)
             status.postDelayed(this, 1000)
         }
     }
@@ -308,6 +366,18 @@ class MainActivity : ComponentActivity(), LocationListener {
                 }
             } catch (_: Exception) { } // offline or no release yet
         }
+    }
+
+    private fun openFile(uri: android.net.Uri) {
+        for (type in listOf("text/csv", "text/comma-separated-values", "text/plain")) {
+            try {
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(uri, type)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                return
+            } catch (e: android.content.ActivityNotFoundException) { }
+        }
+        toast("File saved, but no app can open CSV")
     }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
@@ -471,10 +541,6 @@ class MainActivity : ComponentActivity(), LocationListener {
             }
         }
 
-        val officer = section(t("YOUR DETAILS (OPTIONAL)", "آپ کی تفصیل (اختیاری)"))
-        val orgInput = officer.input("Organisation or company", org())
-        val inputs = fields.mapIndexed { i, f -> officer.input(fieldLabels[i], detail(i)) }
-
         val mark = section(t("WATERMARK", "واٹر مارک"))
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
@@ -524,12 +590,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
                     putBoolean("top", top.isChecked)
                     putInt("size", size.selectedItemPosition)
-                    fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString()) }
                     putBoolean("urdu", urduBox.isChecked)
                     putBoolean("keep_original", keepBox.isChecked)
                     putBoolean("stamp_video", videoBox.isChecked)
                     putInt("template", template.selectedItemPosition)
-                    putString("org", orgInput.text.toString().trim())
                 }.apply()
                 dialog.dismiss()
                 if (recording == null) recreate()
