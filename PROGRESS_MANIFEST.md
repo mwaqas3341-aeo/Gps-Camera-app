@@ -68,3 +68,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Remaining: database, video pins and video details, location-based filter, visit routes, GPX.
 
 - Built (27 Dec): offline map inside the app (Mapsforge, OpenStreetMap Pakistan file, about 190 MB, downloaded once) with capture pins; video records for details, search and map; GPX export of capture points. Phase 4 remaining: database, location filter, visit routes.
+
+- Changed (27 Dec): the Gallery button opens the phone gallery; the in-app gallery (search, favourites, details, GPX) is under Settings.

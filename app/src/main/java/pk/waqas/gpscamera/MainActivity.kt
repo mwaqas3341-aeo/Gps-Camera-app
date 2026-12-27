@@ -275,7 +275,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         try { startActivity(intent) } catch (e: Exception) { toast("No app can open this") }
     }
 
-    private fun openGallery() = open(android.content.Intent(this, GalleryActivity::class.java))
+    private fun openGallery() {
+        try {
+            startActivity(android.content.Intent.makeMainSelectorActivity(
+                android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_GALLERY)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { open(android.content.Intent(this, GalleryActivity::class.java)) }
+    }
 
     private fun openMap() = open(android.content.Intent(this, OfflineMapActivity::class.java))
 
@@ -438,6 +444,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         val keepBox = check(t("Also save original photo (no stamp)", "اصل تصویر بھی محفوظ کریں"),
             prefs.getBoolean("keep_original", true))
         val videoBox = check(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))
+        box.addView(Button(this).apply {
+            text = t("Search records and export GPX", "ریکارڈ تلاش کریں"); 
+            setOnClickListener { open(android.content.Intent(this@MainActivity, GalleryActivity::class.java)) }
+        })
         val orgInput = EditText(this).apply { hint = "Organisation"; setText(org()); box.addView(this) }
         val shows = items.map { check(it, prefs.getBoolean("show_$it", true)) }
         val top = check("Stamp at top", prefs.getBoolean("top", false))
