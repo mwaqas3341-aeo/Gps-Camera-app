@@ -78,3 +78,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 ## Phase 5 (27 Dec 2026), in progress, not yet phone tested
 - Built: before and after photos in a visit, past visits list, side-by-side comparison.
 - Remaining: PIN lock, visit routes, database, testing on Android 5 to 16. PDF report: to be confirmed (only CSV export requested).
+
+- Changed (27 Dec): general-purpose app. No education defaults; neutral labels (site, reference, area). Offline map still covers Pakistan only.

@@ -138,8 +138,8 @@ class OfflineMapActivity : ComponentActivity() {
                 })
             }
             val last = shots.lastOrNull()
-            view.setCenter(if (last == null) LatLong(30.96, 70.94) else LatLong(last.lat!!, last.lon!!))
-            view.setZoomLevel(14.toByte())
+            view.setCenter(if (last == null) LatLong(30.4, 69.3) else LatLong(last.lat!!, last.lon!!))
+            view.setZoomLevel((if (last == null) 6 else 14).toByte())
             map = view
             root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         } catch (e: Exception) {

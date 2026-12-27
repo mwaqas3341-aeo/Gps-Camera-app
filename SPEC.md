@@ -2,7 +2,7 @@
 Combines the GeoProof Pro specification (v1) with version 2.0. Where they differ, v2 applies.
 
 ## 1. Basics
-Android 5.0 (API 21) to 16+, offline first, no login, no Google Play Services requirement. Name: **GPS Camera**. Organisation: Assistant Education Officer, Markaz Fateh Pur, with a replaceable logo.
+Android 5.0 (API 21) to 16+, offline first, no login, no Google Play Services requirement. Name: **GPS Camera**, for general use by anyone. No default organisation or officer details; name, organisation, site, reference and logo are all optional.
 
 ## 2. Comparison with the current app (version 12)
 **Preserve (built):** photo and video with embedded stamp; unmodified original photo; coordinates, accuracy, altitude, time zone; weak, old and mock GPS warnings; saved settings with item on/off, text size, position and background; camera switch and torch; visits with notes and linked media; records and visit CSV; photo SHA-256; labelled icons; in-app updates and signed release.

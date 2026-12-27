@@ -44,7 +44,7 @@ class GalleryActivity : ComponentActivity() {
         }
         empty = TextView(this).apply { text = "Nothing here yet"; gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
         val box = EditText(this).apply {
-            hint = "Search: school, EMIS, visit, date (yyyymmdd)"; setSingleLine()
+            hint = "Search: site, reference, visit, date (yyyymmdd)"; setSingleLine()
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun afterTextChanged(e: android.text.Editable) { search = e.toString().trim(); show() }
                 override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -200,8 +200,8 @@ class GalleryActivity : ComponentActivity() {
     private fun details(item: Item) {
         val date = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).format(Date(item.added * 1000))
         AlertDialog.Builder(this).setTitle(item.name).setMessage("Saved $date" + (shot(item)?.let {
-            "\nLocation: ${it.lat ?: "none"}, ${it.lon ?: ""}\nAccuracy: ${it.accuracy} m\nSchool: ${it.school}" +
-            "\nEMIS: ${it.emis}\nVisit: ${it.visit}\nSHA-256 (stamped): ${it.hash}"
+            "\nLocation: ${it.lat ?: "none"}, ${it.lon ?: ""}\nAccuracy: ${it.accuracy} m\nSite: ${it.school}" +
+            "\nReference: ${it.emis}\nVisit: ${it.visit}\nSHA-256 (stamped): ${it.hash}"
         } ?: "")).setPositiveButton("OK", null).show()
     }
 

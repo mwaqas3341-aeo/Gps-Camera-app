@@ -62,7 +62,7 @@ class MapActivity : ComponentActivity() {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 var m=document.getElementById('m');m.textContent='';
-var map=L.map(m).setView([30.96,70.94],10),pins=$pins,all=[];
+var map=L.map(m).setView([30.4,69.3],5),pins=$pins,all=[];
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
 attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
 pins.forEach(function(s){var box=document.createElement('div'),p=document.createElement('p'),a=document.createElement('a');

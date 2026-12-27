@@ -42,8 +42,8 @@ class MainActivity : ComponentActivity(), LocationListener {
     private var exportVisits = false
     private val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
     private val records by lazy { File(filesDir, "records.csv") }
-    private val fields = listOf("Officer name" to "", "Designation" to "Assistant Education Officer",
-        "Markaz" to "Fateh Pur", "Tehsil" to "", "District" to "Layyah", "School name" to "",
+    private val fields = listOf("Officer name" to "", "Designation" to "",
+        "Markaz" to "", "Tehsil" to "", "District" to "", "School name" to "",
         "EMIS code" to "", "Visit type" to "")
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) try {
@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         status = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 13f; setBackgroundColor(0xFF121212.toInt())
         }
-        val visit = icon(R.drawable.ic_visit, t("Visit", "معائنہ"), 48) { visitMenu() }
+        val visit = icon(R.drawable.ic_visit, t("Visit", "دورہ"), 48) { visitMenu() }
         visitButton = visit.second
         if (activeVisit() != null) visitButton.setColorFilter(orange)
         val video = icon(R.drawable.btn_record, t("Video", "ویڈیو"), 60) { toggleVideo() }
@@ -362,7 +362,12 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
     }
 
-    private fun org() = prefs.getString("org", "Assistant Education Officer, Markaz Fateh Pur").orEmpty()
+    private fun org() = prefs.getString("org", "").orEmpty()
+
+    private val fieldLabels = listOf("Your name", "Role or job title", "Area", "City or town", "District",
+        "Site or project name", "Reference number", "Category")
+    private val itemLabels = listOf("Name and role", "Site and reference", "Area, city, district",
+        "Category", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address")
 
     private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
 
@@ -375,8 +380,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
         if (prefs.getInt("template", 1) != 0) add(org())
         if (on(items[0])) add(detail(0), detail(1))
-        if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "EMIS " + detail(6))
-        if (on(items[2])) add(if (detail(2).isEmpty()) "" else "Markaz " + detail(2), detail(3), detail(4))
+        if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "Ref " + detail(6))
+        if (on(items[2])) add(detail(2), detail(3), detail(4))
         if (on(items[3])) add(detail(7))
         if (l == null) lines += "NO GPS FIX" else {
             val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
@@ -466,9 +471,9 @@ class MainActivity : ComponentActivity(), LocationListener {
             }
         }
 
-        val officer = section(t("OFFICER AND SCHOOL", "افسر اور اسکول"))
-        val orgInput = officer.input("Organisation", org())
-        val inputs = fields.mapIndexed { i, f -> officer.input(f.first, detail(i)) }
+        val officer = section(t("YOUR DETAILS (OPTIONAL)", "آپ کی تفصیل (اختیاری)"))
+        val orgInput = officer.input("Organisation or company", org())
+        val inputs = fields.mapIndexed { i, f -> officer.input(fieldLabels[i], detail(i)) }
 
         val mark = section(t("WATERMARK", "واٹر مارک"))
         val template = mark.choice(t("Template", "سانچہ"),
@@ -482,7 +487,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         })
         val custom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; mark.addView(this) }
         custom.caption(t("Show on stamp", "مہر پر دکھائیں"))
-        val shows = items.map { custom.toggle(it, prefs.getBoolean("show_$it", true)) }
+        val shows = items.map { custom.toggle(itemLabels[items.indexOf(it)], prefs.getBoolean("show_$it", true)) }
         template.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
                 custom.visibility = if (position == 3) android.view.View.VISIBLE else android.view.View.GONE
@@ -572,7 +577,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val items = if (id == null) arrayOf("Start visit", "Past visits", "Export visit log")
             else arrayOf("Take BEFORE photo", "Take AFTER photo", "Add observation", "Add finding", "Add follow-up",
                 "Complete visit", "Past visits", "Export visit log")
-        android.app.AlertDialog.Builder(this).setTitle(id ?: "Inspection visit").setItems(items) { _, i ->
+        android.app.AlertDialog.Builder(this).setTitle(id ?: "Visit").setItems(items) { _, i ->
             when (val item = items[i]) {
                 "Export visit log" -> exportCsv(true)
                 "Past visits" -> open(android.content.Intent(this, VisitsActivity::class.java))
@@ -641,7 +646,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     @Synchronized
     private fun record(id: String, at: Date, l: Location?, originalHash: String, stampedHash: String) {
         if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
-            fields.joinToString(",") { it.first } + ",original_sha256,stamped_sha256\n")
+            fieldLabels.joinToString(",") + ",original_sha256,stamped_sha256\n")
         records.appendText(csvRow(listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
             fields.indices.map { detail(it) } + listOf(originalHash, stampedHash)))
     }
