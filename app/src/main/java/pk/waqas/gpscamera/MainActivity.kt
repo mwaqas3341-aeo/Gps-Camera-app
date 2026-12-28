@@ -25,6 +25,8 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity(), LocationListener {
+    private companion object { var unlocked = false; var leftAt = 0L }
+
     private lateinit var camera: LifecycleCameraController
     private lateinit var videoButton: ImageButton
     private var torchButton: ImageButton? = null
@@ -710,6 +712,61 @@ class MainActivity : ComponentActivity(), LocationListener {
             .setNeutralButton("Reset") { _, _ -> prefs.edit().remove("order").apply() }.show()
     }
 
+    private var lockShown = false
+
+    private fun lockIfNeeded() {
+        val pin = prefs.getString("pin", null) ?: return
+        val away = leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 60_000
+        if (lockShown || (unlocked && !away)) return
+        unlocked = false; lockShown = true
+        val lock = android.app.Dialog(this, R.style.App)
+        val input = EditText(this).apply {
+            hint = t("Enter PIN", "پن درج کریں"); gravity = Gravity.CENTER
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        lock.setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(80, 80, 80, 80)
+            setBackgroundColor(0xFF121212.toInt())
+            addView(input, -1, -2)
+            addView(Button(this@MainActivity).apply {
+                text = t("Unlock", "کھولیں")
+                setOnClickListener {
+                    if (hash(input.text.toString().toByteArray()) == pin) {
+                        unlocked = true; leftAt = 0; lockShown = false; lock.dismiss()
+                    } else { input.setText(""); toast(t("Wrong PIN", "غلط پن")) }
+                }
+            })
+        })
+        lock.setCancelable(false)
+        lock.show()
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) leftAt = SystemClock.elapsedRealtime()
+        super.onStop()
+    }
+
+    private fun guide() {
+        val text = t("""1. Allow camera, microphone and location.
+2. Wait until the GPS dot turns green.
+3. Tap the shutter for a photo, or the red button for video.
+4. Add project name: tap the bar at the top.
+5. Options: camera switch, flash, torch, timer, grid, details and more.
+6. More: CSV, PDF and KMZ reports, drawing on photos, visits, offline map.
+7. Settings: your details, stamp style, photo and video quality.
+Coordinates work without internet. Address and online map need internet.""",
+            """۱۔ کیمرہ، مائیکروفون اور مقام کی اجازت دیں۔
+۲۔ جی پی ایس کا نشان سبز ہونے تک انتظار کریں۔
+۳۔ تصویر کے لیے شٹر اور ویڈیو کے لیے سرخ بٹن دبائیں۔
+۴۔ منصوبے کا نام لکھنے کے لیے اوپر والی پٹی دبائیں۔
+۵۔ اختیارات: کیمرہ بدلنا، فلیش، ٹارچ، ٹائمر، گرڈ اور تفصیل۔
+۶۔ مزید: رپورٹس، تصویر پر لکھنا، دورے اور آف لائن نقشہ۔
+۷۔ ترتیبات: آپ کی تفصیل، مہر کا انداز اور معیار۔
+مقام انٹرنیٹ کے بغیر بھی محفوظ ہوتا ہے۔ پتہ اور آن لائن نقشے کے لیے انٹرنیٹ چاہیے۔""")
+        android.app.AlertDialog.Builder(this).setTitle(t("User guide", "رہنمائی")).setMessage(text)
+            .setPositiveButton("OK", null).show()
+    }
+
     private fun firstStart() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
         fun input(hintText: String, value: String) = EditText(this).apply {
@@ -935,9 +992,17 @@ class MainActivity : ComponentActivity(), LocationListener {
         val general = section(t("LANGUAGE", "زبان"))
         val urduBox = general.toggle("اردو / Urdu", urdu)
 
+        val security = section(t("APP PIN", "ایپ پن"))
+        val pinInput = security.input("New PIN, 4 or more digits (blank keeps current)", "").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val pinOff = security.toggle("Remove PIN", false)
+        security.caption("A forgotten PIN cannot be recovered. The PIN locks this app only, not your phone gallery.")
+
         val about = section(t("ABOUT", "ایپ کے بارے میں"))
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         about.caption("GPS Camera, version $version")
+        about.addView(Button(this).apply { text = t("User guide", "رہنمائی"); setOnClickListener { guide() } })
         about.caption("Photos, videos and records stay on this phone. Nothing is uploaded automatically.")
 
         val dialog = android.app.Dialog(this, R.style.App)
@@ -970,6 +1035,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putInt("jpeg", jpegBox.selectedItemPosition)
                     putInt("ratio", ratioBox.selectedItemPosition)
                     putInt("speed", speedBox.selectedItemPosition)
+                    val newPin = pinInput.text.toString()
+                    if (pinOff.isChecked) remove("pin")
+                    else if (newPin.length >= 4) { putString("pin", hash(newPin.toByteArray())); unlocked = true }
+                    else if (newPin.isNotEmpty()) toast("PIN not saved: use 4 or more digits")
                     putInt("format", formatBox.selectedItemPosition)
                     putBoolean("name_project", nameProject.isChecked)
                     putBoolean("name_ref", nameRef.isChecked)
@@ -1170,6 +1239,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     @SuppressLint("MissingPermission")
     override fun onResume() {
         super.onResume()
+        lockIfNeeded()
         status.post(ticker)
         showLast()
         val sensors = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager

@@ -104,3 +104,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Fixed (27 Dec): Gallery button no longer lets Android open Google Photos; you pick the gallery app once (change it in Settings). Not yet phone tested.
 
 - Built (27 Dec): stamp line order, captions on/off, stamped photo quality, 4:3 or 16:9, best or fast capture, first-start setup. Orientation lock not added (screen stays portrait). Not yet phone tested.
+
+- Built (27 Dec): optional app PIN (locks after one minute away) and in-app user guide in English and Urdu; not yet phone tested. Remaining: visit routes, database, orientation lock, full Urdu, testing on Android 5 to 16.
