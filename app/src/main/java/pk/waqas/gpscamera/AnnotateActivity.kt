@@ -143,6 +143,11 @@ class AnnotateActivity : ComponentActivity() {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "GP_${System.currentTimeMillis()}-annotated.jpg")
                 put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                 if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/GeoProof")
+                else {
+                    val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory("Pictures"), "GeoProof").apply { mkdirs() }
+                    @Suppress("DEPRECATION")
+                    put(MediaStore.MediaColumns.DATA, java.io.File(dir, getAsString(MediaStore.MediaColumns.DISPLAY_NAME)).absolutePath)
+                }
             }
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
             contentResolver.openOutputStream(uri)!!.use { copy.compress(Bitmap.CompressFormat.JPEG, 92, it) }

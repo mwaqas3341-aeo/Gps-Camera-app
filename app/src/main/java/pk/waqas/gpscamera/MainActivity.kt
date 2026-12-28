@@ -37,6 +37,9 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val drawThread = HandlerThread("stamp").apply { start() }
     private val worker = Executors.newSingleThreadExecutor()
     private var torch = false
+    private var live = false // true only after CameraX reports that recording started
+    @Volatile private var capturing = false
+    private val shutter by lazy { android.media.MediaActionSound() }
     private var trackId: String? = null
     private var exportSource: File? = null
     private var tag: String? = null
@@ -107,6 +110,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         var flashAt = 0
         lateinit var flashCell: Pair<LinearLayout, ImageButton>
         flashCell = icon(R.drawable.ic_torch, t("Flash", "فلیش") + " Off", 46) {
+            if (camera.cameraInfo?.hasFlashUnit() != true) {
+                toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
+                return@icon
+            }
             flashAt = (flashAt + 1) % 3
             camera.imageCaptureFlashMode = modes[flashAt].first
             label(flashCell, t("Flash", "فلیش") + " " + modes[flashAt].second)
@@ -130,6 +137,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip() }
         val tools = listOf(switchCell, flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
+                if (camera.cameraInfo?.hasFlashUnit() != true) {
+                    toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
+                    return@icon
+                }
                 torch = !torch; camera.enableTorch(torch)
                 if (torch) it.setColorFilter(orange) else it.clearColorFilter()
                 torchButton = it
@@ -385,7 +396,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos > 15_000_000_000L
 
     private fun shoot() {
-        if (countdown != null) return
+        if (countdown != null || capturing) return
         if (!poor(fix)) return count(seconds)
         android.app.AlertDialog.Builder(this)
             .setTitle(t("Poor or no GPS", "جی پی ایس کمزور ہے"))
@@ -426,7 +437,12 @@ class MainActivity : ComponentActivity(), LocationListener {
         override fun run() {
             val l = fix
             val age = if (l == null) 0L else (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
+            val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+            val off = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .none { it in lm.allProviders && lm.isProviderEnabled(it) }
+            gpsDot.text = if (off) t("● Location off", "● مقام بند ہے") else "● GPS"
             val (_, color) = when {
+                off -> "" to Color.RED
                 !granted(ACCESS_FINE_LOCATION) && !granted(ACCESS_COARSE_LOCATION) ->
                     t("Location Unavailable", "مقام دستیاب نہیں") to Color.RED
                 l == null || age > 15 -> t("Getting Location", "مقام تلاش ہو رہا ہے") to Color.YELLOW
@@ -434,7 +450,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
             }
             gpsDot.setTextColor(color)
-            status.visibility = if (recording == null) android.view.View.GONE else android.view.View.VISIBLE
+            status.visibility = if (!live) android.view.View.GONE else android.view.View.VISIBLE
             status.setTextColor(Color.RED)
             status.text = String.format(Locale.US, "%s %02d:%02d", if (paused) "❚❚" else "● REC", elapsed / 60, elapsed % 60)
             status.postDelayed(this, 1000)
@@ -1394,6 +1410,14 @@ Coordinates work without internet. Address and online map need internet.""",
         if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GeoProof")
     }
 
+    // Android 9 and older ignore RELATIVE_PATH, so give the full file path
+    private fun place(v: ContentValues, folder: String) {
+        if (Build.VERSION.SDK_INT >= 29) return
+        val dir = File(Environment.getExternalStoragePublicDirectory(folder), "GeoProof").apply { mkdirs() }
+        @Suppress("DEPRECATION")
+        v.put(MediaStore.MediaColumns.DATA, File(dir, v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME)).absolutePath)
+    }
+
     private fun canSave() = Build.VERSION.SDK_INT >= 29 || granted(WRITE_EXTERNAL_STORAGE)
 
     private fun takePhoto() {
@@ -1404,21 +1428,23 @@ Coordinates work without internet. Address and online map need internet.""",
         val mark = tag
         tag = null
         warnLowStorage()
-        if (prefs.getBoolean("sound", true)) android.media.MediaActionSound().play(android.media.MediaActionSound.SHUTTER_CLICK)
+        if (prefs.getBoolean("sound", true)) shutter.play(android.media.MediaActionSound.SHUTTER_CLICK)
         window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        capturing = true
         camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 try { save(image, l, at, visit, mark) }
                 catch (e: Exception) { toast("Photo failed: ${e.message}") }
                 catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
-                finally { image.close() }
+                finally { image.close(); capturing = false }
             }
-            override fun onError(e: ImageCaptureException) = toast("Photo failed: ${e.message}")
+            override fun onError(e: ImageCaptureException) { capturing = false; toast("Photo failed: ${e.message}") }
         })
     }
 
     private fun write(name: String, folder: String, bytes: ByteArray) {
         val v = values("image/jpeg", folder).apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
+        place(v, folder)
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
         contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
         prefs.edit().putString("last", uri.toString()).putBoolean("last_video", false).apply()
@@ -1473,6 +1499,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val startFix = fix?.let { Location(it) }
         val videoId = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(started)
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, "${videoId}_video${suffix()}.mp4")
+        place(v, "Movies")
         warnLowStorage()
         val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(v).build()
@@ -1481,11 +1508,18 @@ Coordinates work without internet. Address and online map need internet.""",
         try {
             recording = camera.startRecording(out, AudioConfig.create(granted(RECORD_AUDIO)),
                 ContextCompat.getMainExecutor(this)) { event ->
+                if (event is VideoRecordEvent.Start) {
+                    live = true
+                    videoButton.setImageResource(R.drawable.btn_stop)
+                    pauseButton.text = t("Pause", "وقفہ")
+                    pauseButton.visibility = android.view.View.VISIBLE
+                }
                 if (event is VideoRecordEvent.Status) elapsed = event.recordingStats.recordedDurationNanos / 1_000_000_000
                 if (event is VideoRecordEvent.Finalize) {
                     pauseButton.visibility = android.view.View.GONE
                     paused = false
                     recording = null
+                    live = false
                     trackId = null
                     cleanVideo = false
                     videoButton.setImageResource(R.drawable.btn_record)
@@ -1499,12 +1533,9 @@ Coordinates work without internet. Address and online map need internet.""",
                     toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
                 }
             }
-            videoButton.setImageResource(R.drawable.btn_stop)
             trackId = videoId
             fix?.let { track(it) }
             elapsed = 0; paused = false
-            pauseButton.text = t("Pause", "وقفہ")
-            pauseButton.visibility = android.view.View.VISIBLE
         } catch (e: Exception) { cleanVideo = false; toast("Recording failed: ${e.message}") }
     }
 
@@ -1540,6 +1571,7 @@ Coordinates work without internet. Address and online map need internet.""",
         effect?.close()
         drawThread.quitSafely()
         worker.shutdown()
+        shutter.release()
         super.onDestroy()
     }
 

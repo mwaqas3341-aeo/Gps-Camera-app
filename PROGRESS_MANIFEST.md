@@ -1,6 +1,6 @@
 # GPS Camera: Progress Manifest
 
-Professional GPS Camera & Field Documentation. Last updated: 26 Dec 2026.
+Professional GPS Camera & Field Documentation. Last updated: 28 Dec 2026.
 Update this file with every change.
 
 Status: **Built** = in the APK, not yet phone tested. **Partial** = some of it. **Todo** = not started. **Tested** = confirmed on a phone (none yet).
@@ -148,3 +148,23 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Changed (28 Dec): WhatsApp feedback replaced by a GitHub feedback form; entries are collected in FEEDBACK.md by a workflow. Not yet tested.
 
 - Built (28 Dec): Feedback button on the camera screen with a label; coloured feedback, settings, map and switch icons. Not yet phone tested.
+
+## Premium UI upgrade (started 28 Dec 2026)
+Decisions: enhance, no rebuild; minimum Android 5.0; no Rive (size); Lucide icons (replaces "own icons only"); bottom bar Camera, Gallery, Map, Settings; Gallery still opens the chosen gallery app; Material Components 1.13.0 if needed.
+
+| Step | Work | Status |
+|---|---|---|
+| 1 | Fix false states and saving | Written, not yet built or phone tested |
+| 2 | Split MainActivity into camera, video, GPS, stamp | Todo |
+| 3 | Light/dark themes, Lucide icons, bottom bar | Todo |
+| 4 | State-based animations with off switch | Todo |
+| 5 | GitHub Actions build and phone tests, incl. Android 5 | Todo |
+
+Step 1 changes: Stop and REC appear only after recording starts; torch/flash report a camera without flash; no repeat capture while one is running; shutter sound reused and released; Android 5-9 saves into the GeoProof folder; "Location off" state.
+
+Step 1 phone checks:
+- [ ] Record, pause, stop
+- [ ] Torch and flash on front and back cameras
+- [ ] Tap Photo repeatedly
+- [ ] Turn location off, then on
+- [ ] Android 5-9: photo and video appear in GeoProof folders
