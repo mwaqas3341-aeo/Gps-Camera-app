@@ -14,7 +14,7 @@ The app shows **Update available**, or use Settings > About > Check for update. 
 - Settings: your details, watermark, photo and video options.
 
 ## Problems
-Settings > About > Send feedback (WhatsApp).
+Settings > About > Send feedback opens a public form on GitHub (free account needed).
 
 ## Limits
 A watermark is not proof that a photo is genuine. Offline map covers Pakistan only.

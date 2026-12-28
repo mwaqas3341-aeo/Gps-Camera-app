@@ -553,23 +553,12 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (free < 300) toast(t("Low storage: $free MB left", "جگہ کم ہے: $free MB"))
     }
 
-    // The user picks how to send it (WhatsApp, email and so on); nothing is sent on its own
+    // Opens the feedback form on GitHub with the version and phone already filled in
     private fun feedback() {
-        val input = EditText(this).apply { hint = t("Describe the problem", "مسئلہ لکھیں"); minLines = 4; gravity = Gravity.TOP }
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
-        fun send(toGithub: Boolean) {
-            val words = input.text.toString().trim()
-            if (words.isEmpty()) return toast("Write the problem first")
-            val message = "$words\n\nGPS Camera version $version\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
-            val address = if (toGithub) "https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues/new?title=" +
-                android.net.Uri.encode("Feedback: " + words.take(50)) + "&body=" + android.net.Uri.encode(message)
-                else "https://wa.me/923047392281?text=" + android.net.Uri.encode(message)
-            open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(address)))
-        }
-        android.app.AlertDialog.Builder(this).setTitle(t("Send feedback", "رائے بھیجیں")).setView(input)
-            .setPositiveButton("WhatsApp") { _, _ -> send(false) }
-            .setNeutralButton("GitHub (public)") { _, _ -> send(true) }
-            .setNegativeButton(t("Cancel", "منسوخ"), null).show()
+        open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
+            "https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues/new?template=feedback.yml&version=$version&phone=" +
+                android.net.Uri.encode("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"))))
     }
 
     // Reads the newest version from the release page's redirect, which has no hourly API limit
