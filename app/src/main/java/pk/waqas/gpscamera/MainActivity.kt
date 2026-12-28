@@ -257,7 +257,9 @@ class MainActivity : ComponentActivity(), LocationListener {
                 orientation = LinearLayout.VERTICAL
                 addView(gpsDot, -1, -2)
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(setup.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2))
+            val help = icon(R.drawable.ic_feedback, t("Feedback", "رائے"), 40) { feedback() }
+            addView(help.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2))
+            addView(setup.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2))
         }
         window.decorView.layoutDirection =
             if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR

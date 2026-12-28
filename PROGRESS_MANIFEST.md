@@ -146,3 +146,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (28 Dec): feedback can be posted to GitHub Issues (public, needs a GitHub account) or sent on WhatsApp.
 
 - Changed (28 Dec): WhatsApp feedback replaced by a GitHub feedback form; entries are collected in FEEDBACK.md by a workflow. Not yet tested.
+
+- Built (28 Dec): Feedback button on the camera screen with a label; coloured feedback, settings, map and switch icons. Not yet phone tested.
