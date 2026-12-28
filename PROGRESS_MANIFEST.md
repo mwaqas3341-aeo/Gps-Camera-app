@@ -142,3 +142,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (28 Dec): side handle changes the width of the note and stamp; text wraps automatically. Not yet phone tested.
 
 - Built (28 Dec): feedback opens a WhatsApp chat with the developer; GPS track saved for each video (More > Video GPS tracks, CSV); README with install and update steps. Not yet phone tested.
+
+- Built (28 Dec): feedback can be posted to GitHub Issues (public, needs a GitHub account) or sent on WhatsApp.

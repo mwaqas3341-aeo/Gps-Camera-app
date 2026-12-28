@@ -18,3 +18,6 @@ Settings > About > Send feedback (WhatsApp).
 
 ## Limits
 A watermark is not proof that a photo is genuine. Offline map covers Pakistan only.
+
+## Feedback
+Public list: https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues (posting needs a free GitHub account).

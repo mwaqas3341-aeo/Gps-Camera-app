@@ -557,14 +557,19 @@ class MainActivity : ComponentActivity(), LocationListener {
     private fun feedback() {
         val input = EditText(this).apply { hint = t("Describe the problem", "مسئلہ لکھیں"); minLines = 4; gravity = Gravity.TOP }
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
+        fun send(toGithub: Boolean) {
+            val words = input.text.toString().trim()
+            if (words.isEmpty()) return toast("Write the problem first")
+            val message = "$words\n\nGPS Camera version $version\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+            val address = if (toGithub) "https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues/new?title=" +
+                android.net.Uri.encode("Feedback: " + words.take(50)) + "&body=" + android.net.Uri.encode(message)
+                else "https://wa.me/923047392281?text=" + android.net.Uri.encode(message)
+            open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(address)))
+        }
         android.app.AlertDialog.Builder(this).setTitle(t("Send feedback", "رائے بھیجیں")).setView(input)
-            .setPositiveButton(t("Send on WhatsApp", "واٹس ایپ پر بھیجیں")) { _, _ ->
-                val words = input.text.toString().trim()
-                if (words.isEmpty()) return@setPositiveButton toast("Write the problem first")
-                val message = "$words\n\nGPS Camera version $version\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
-                open(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://wa.me/923047392281?text=" + android.net.Uri.encode(message))))
-            }.setNegativeButton(t("Cancel", "منسوخ"), null).show()
+            .setPositiveButton("WhatsApp") { _, _ -> send(false) }
+            .setNeutralButton("GitHub (public)") { _, _ -> send(true) }
+            .setNegativeButton(t("Cancel", "منسوخ"), null).show()
     }
 
     // Reads the newest version from the release page's redirect, which has no hourly API limit
