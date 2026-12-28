@@ -154,8 +154,8 @@ Decisions: enhance, no rebuild; minimum Android 5.0; no Rive (size); Lucide icon
 
 | Step | Work | Status |
 |---|---|---|
-| 1 | Fix false states and saving | Built (v49), not yet phone tested |
-| 2 | Split MainActivity into camera, video, GPS, stamp | Todo |
+| 1 | Fix false states and saving | Tested on phone (v49); Android 5-9 untested, no device |
+| 2 | Split MainActivity into camera, video, GPS, stamp | Written; see Actions for build, not yet phone tested |
 | 3 | Light/dark themes, Lucide icons, bottom bar | Todo |
 | 4 | State-based animations with off switch | Todo |
 | 5 | GitHub Actions build and phone tests, incl. Android 5 | Todo |
@@ -163,8 +163,8 @@ Decisions: enhance, no rebuild; minimum Android 5.0; no Rive (size); Lucide icon
 Step 1 changes: Stop and REC appear only after recording starts; torch/flash report a camera without flash; no repeat capture while one is running; shutter sound reused and released; Android 5-9 saves into the GeoProof folder; "Location off" state.
 
 Step 1 phone checks:
-- [ ] Record, pause, stop
-- [ ] Torch and flash on front and back cameras
-- [ ] Tap Photo repeatedly
-- [ ] Turn location off, then on
+- [x] Record, pause, stop
+- [x] Torch and flash on front and back cameras
+- [x] Tap Photo repeatedly
+- [x] Turn location off, then on
 - [ ] Android 5-9: photo and video appear in GeoProof folders

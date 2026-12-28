@@ -27,31 +27,31 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity(), LocationListener {
     private companion object { var unlocked = false; var leftAt = 0L }
 
-    private lateinit var camera: LifecycleCameraController
-    private lateinit var videoButton: ImageButton
-    private var torchButton: ImageButton? = null
-    private val orange = 0xFFFF8A00.toInt()
-    private var recording: Recording? = null
-    private var effect: OverlayEffect? = null
-    @Volatile private var fix: Location? = null
-    private val drawThread = HandlerThread("stamp").apply { start() }
-    private val worker = Executors.newSingleThreadExecutor()
-    private var torch = false
-    private var live = false // true only after CameraX reports that recording started
-    @Volatile private var capturing = false
-    private val shutter by lazy { android.media.MediaActionSound() }
-    private var trackId: String? = null
-    private var exportSource: File? = null
-    private var tag: String? = null
-    @Volatile private var cleanVideo = false
-    private val visits by lazy { File(filesDir, "visits.csv") }
-    private var exportVisits = false
-    private val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
-    private val records by lazy { File(filesDir, "records.csv") }
-    private val fields = listOf("Officer name" to "", "Designation" to "",
+    internal lateinit var camera: LifecycleCameraController
+    internal lateinit var videoButton: ImageButton
+    internal var torchButton: ImageButton? = null
+    internal val orange = 0xFFFF8A00.toInt()
+    internal var recording: Recording? = null
+    internal var effect: OverlayEffect? = null
+    @Volatile internal var fix: Location? = null
+    internal val drawThread = HandlerThread("stamp").apply { start() }
+    internal val worker = Executors.newSingleThreadExecutor()
+    internal var torch = false
+    internal var live = false // true only after CameraX reports that recording started
+    @Volatile internal var capturing = false
+    internal val shutter by lazy { android.media.MediaActionSound() }
+    internal var trackId: String? = null
+    internal var exportSource: File? = null
+    internal var tag: String? = null
+    @Volatile internal var cleanVideo = false
+    internal val visits by lazy { File(filesDir, "visits.csv") }
+    internal var exportVisits = false
+    internal val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
+    internal val records by lazy { File(filesDir, "records.csv") }
+    internal val fields = listOf("Officer name" to "", "Designation" to "",
         "Markaz" to "", "Tehsil" to "", "District" to "", "School name" to "",
         "EMIS code" to "", "Visit type" to "")
-    private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+    internal val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) try {
             contentResolver.openOutputStream(uri)!!.use { it.write((exportSource ?: if (exportVisits) visits else records).readBytes()) }
             toast("File saved")
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         } catch (e: Exception) { toast("Export failed: ${e.message}") }
     }
 
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
+    internal val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -299,29 +299,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (!prefs.getBoolean("setup_done", false) && org().isEmpty() && detail(0).isEmpty()) firstStart()
     }
 
-    private lateinit var status: TextView
-    private lateinit var bigCount: TextView
-    private lateinit var detailsButton: ImageButton
-    private lateinit var gpsDot: TextView
+    internal lateinit var status: TextView
+    internal lateinit var bigCount: TextView
+    internal lateinit var detailsButton: ImageButton
+    internal lateinit var gpsDot: TextView
 
-    private fun liveText(): String {
-        val l = fix ?: return t("Getting Location", "مقام تلاش ہو رہا ہے")
-        val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
-        val place = address
-        return listOfNotNull(
-            if (poor(l)) t("Poor Accuracy", "کم درستگی") else t("GPS Ready", "جی پی ایس تیار"),
-            String.format(Locale.US, "Latitude: %.6f\nLongitude: %.6f", l.latitude, l.longitude),
-            if (l.hasAccuracy()) "Accuracy: ${l.accuracy.toInt()} m" else null,
-            if (l.hasAltitude()) "Altitude: ${l.altitude.toInt()} m" else null,
-            "Source: ${l.provider}, ${age}s ago",
-            if (place != null && place.first.distanceTo(l) < 50) "Address: ${place.second}" else null,
-            SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(Date())
-        ).joinToString("\n")
-    }
-
-
-    @Volatile private var heading: Float? = null
-    private val compass = object : android.hardware.SensorEventListener {
+    @Volatile internal var heading: Float? = null
+    internal val compass = object : android.hardware.SensorEventListener {
         override fun onSensorChanged(e: android.hardware.SensorEvent) {
             val raw = FloatArray(9); val upright = FloatArray(9); val angles = FloatArray(3)
             android.hardware.SensorManager.getRotationMatrixFromVector(raw, e.values.copyOf(minOf(e.values.size, 4)))
@@ -339,101 +323,27 @@ class MainActivity : ComponentActivity(), LocationListener {
         override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
     }
 
-    private fun coordinates(l: Location): String {
-        val lat = l.latitude; val lon = l.longitude
-        val ns = if (lat >= 0) "N" else "S"; val ew = if (lon >= 0) "E" else "W"
-        fun dms(v: Double): String {
-            val total = Math.round(Math.abs(v) * 360000)
-            return String.format(Locale.US, "%d°%02d'%05.2f\"", total / 360000, total / 6000 % 60, total % 6000 / 100.0)
-        }
-        return when (prefs.getInt("format", 0)) {
-            1 -> String.format(Locale.US, "%.6f°%s %.6f°%s", Math.abs(lat), ns, Math.abs(lon), ew)
-            2 -> "${dms(lat)}$ns ${dms(lon)}$ew"
-            3 -> utm(lat, lon)
-            else -> String.format(Locale.US, "%.6f, %.6f", lat, lon)
-        }
-    }
-
-    private fun utm(lat: Double, lon: Double): String {
-        val a = 6378137.0; val f = 1 / 298.257223563; val k = 0.9996
-        val e2 = f * (2 - f); val ep = e2 / (1 - e2)
-        val zone = (((lon + 180) / 6).toInt() + 1).coerceAtMost(60)
-        val p = Math.toRadians(lat)
-        val n = a / Math.sqrt(1 - e2 * Math.sin(p) * Math.sin(p))
-        val t = Math.tan(p) * Math.tan(p)
-        val c = ep * Math.cos(p) * Math.cos(p)
-        val d = Math.cos(p) * Math.toRadians(lon - ((zone - 1) * 6 - 177))
-        val m = a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * p -
-            (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.sin(2 * p) +
-            (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.sin(4 * p) -
-            (35 * e2 * e2 * e2 / 3072) * Math.sin(6 * p))
-        val east = k * n * (d + (1 - t + c) * Math.pow(d, 3.0) / 6 +
-            (5 - 18 * t + t * t + 72 * c - 58 * ep) * Math.pow(d, 5.0) / 120) + 500000
-        var north = k * (m + n * Math.tan(p) * (d * d / 2 + (5 - t + 9 * c + 4 * c * c) * Math.pow(d, 4.0) / 24 +
-            (61 - 58 * t + t * t + 600 * c - 330 * ep) * Math.pow(d, 6.0) / 720))
-        if (lat < 0) north += 10000000
-        return "UTM $zone${if (lat >= 0) "N" else "S"} ${Math.round(east)}E ${Math.round(north)}N"
-    }
-
     // Chosen details added to the end of the file name
-    private fun suffix(): String = listOf("name_project" to prefs.getString("project", ""),
+    internal fun suffix(): String = listOf("name_project" to prefs.getString("project", ""),
         "name_ref" to detail(6), "name_notes" to prefs.getString("notes", ""))
         .filter { prefs.getBoolean(it.first, false) }
         .map { it.second.orEmpty().replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(30) }
         .filter { it.isNotEmpty() }.joinToString("") { "-$it" }
 
-    @Volatile private var logo: Bitmap? = null
-    private lateinit var pauseButton: Button
-    private var paused = false
-    private var seconds = 0
-    private var elapsed = 0L
-    private var countdown: Runnable? = null
-    @Volatile private var address: Pair<Location, String>? = null
-    private var lookedUp = 0L
-    private var looking = false
+    @Volatile internal var logo: Bitmap? = null
+    internal lateinit var pauseButton: Button
+    internal var paused = false
+    internal var seconds = 0
+    internal var elapsed = 0L
+    internal var countdown: Runnable? = null
+    @Volatile internal var address: Pair<Location, String>? = null
+    internal var lookedUp = 0L
+    internal var looking = false
 
-    private fun poor(l: Location?) = l == null || !l.hasAccuracy() || l.accuracy > 30 ||
-        SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos > 15_000_000_000L
+    internal val urdu get() = prefs.getBoolean("urdu", false)
+    internal fun t(en: String, ur: String) = if (urdu) ur else en
 
-    private fun shoot() {
-        if (countdown != null || capturing) return
-        if (!poor(fix)) return count(seconds)
-        android.app.AlertDialog.Builder(this)
-            .setTitle(t("Poor or no GPS", "جی پی ایس کمزور ہے"))
-            .setMessage(t("Wait for a better location, or take the photo now?", "بہتر مقام کا انتظار کریں یا ابھی تصویر لیں؟"))
-            .setPositiveButton(t("Take anyway", "ابھی لیں")) { _, _ -> count(seconds) }
-            .setNegativeButton(t("Wait", "انتظار")) { _, _ -> tag = null }.show()
-    }
-
-    private fun count(left: Int) {
-        if (left == 0) { countdown = null; bigCount.visibility = android.view.View.GONE; takePhoto(); return }
-        val next = Runnable { count(left - 1) }
-        countdown = next
-        bigCount.text = "$left"
-        bigCount.visibility = android.view.View.VISIBLE
-        status.postDelayed(next, 1000)
-    }
-
-    private fun lookup(l: Location) {
-        val old = address
-        val now = SystemClock.elapsedRealtime()
-        if (looking || now - lookedUp < 10_000 || (old != null && old.first.distanceTo(l) < 30) || !Geocoder.isPresent()) return
-        looking = true; lookedUp = now
-        val at = Location(l)
-        kotlin.concurrent.thread {
-            try {
-                @Suppress("DEPRECATION")
-                val found = Geocoder(this, Locale.ENGLISH).getFromLocation(at.latitude, at.longitude, 1)
-                found?.firstOrNull()?.getAddressLine(0)?.let { address = at to it }
-            } catch (_: Exception) { } // offline: coordinates are still saved
-            finally { looking = false }
-        }
-    }
-
-    private val urdu get() = prefs.getBoolean("urdu", false)
-    private fun t(en: String, ur: String) = if (urdu) ur else en
-
-    private val ticker = object : Runnable {
+    internal val ticker = object : Runnable {
         override fun run() {
             val l = fix
             val age = if (l == null) 0L else (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
@@ -457,7 +367,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
     }
 
-    private val pickLogo = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    internal val pickLogo = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) try {
             contentResolver.openInputStream(uri)!!.use { input ->
                 File(filesDir, "logo").outputStream().use { input.copyTo(it) }
@@ -467,7 +377,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         } catch (e: Exception) { toast("Logo failed: ${e.message}") }
     }
 
-    private fun loadLogo(): Bitmap? {
+    internal fun loadLogo(): Bitmap? {
         val path = File(filesDir, "logo").path
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, o)
@@ -477,14 +387,14 @@ class MainActivity : ComponentActivity(), LocationListener {
         return BitmapFactory.decodeFile(path, o)
     }
 
-    private fun open(intent: android.content.Intent) {
+    internal fun open(intent: android.content.Intent) {
         try { startActivity(intent) } catch (e: Exception) { toast("No app can open this") }
     }
 
-    private lateinit var galleryButton: ImageButton
+    internal lateinit var galleryButton: ImageButton
 
     // Round thumbnail of the latest photo or video on the Gallery button
-    private fun showLast() {
+    internal fun showLast() {
         val saved = prefs.getString("last", null) ?: return
         kotlin.concurrent.thread {
             val picture = try {
@@ -518,13 +428,13 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     // Opens the gallery app the person picked; Google Photos is never chosen for them
-    private fun openGallery() {
+    internal fun openGallery() {
         val saved = prefs.getString("gallery_app", null)
         val intent = saved?.let { packageManager.getLaunchIntentForPackage(it) }
         if (intent == null) chooseGallery() else open(intent)
     }
 
-    private fun chooseGallery() {
+    internal fun chooseGallery() {
         val view = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(
             android.net.Uri.parse("content://media/external/images/media/1"), "image/*")
         val gallery = android.content.Intent(android.content.Intent.ACTION_MAIN)
@@ -550,7 +460,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             }.show()
     }
 
-    private fun openMap() {
+    internal fun openMap() {
         val l = fix
         val place = if (l == null) "geo:0,0" else "geo:${l.latitude},${l.longitude}?q=${l.latitude},${l.longitude}"
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(place))
@@ -558,21 +468,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         catch (e: android.content.ActivityNotFoundException) { open(intent) }
     }
 
-    // One line per GPS fix while a video is recording
-    private fun track(l: Location) {
-        val id = trackId ?: return
-        val file = File(filesDir, "video_tracks.csv")
-        if (!file.exists()) file.writeText("video_id,time,latitude,longitude,accuracy_m\n")
-        file.appendText(csvRow(listOf(id, Date(), l.latitude, l.longitude, l.accuracy)))
-    }
-
-    private fun warnLowStorage() {
+    internal fun warnLowStorage() {
         val free = Environment.getExternalStorageDirectory().usableSpace / 1_000_000
         if (free < 300) toast(t("Low storage: $free MB left", "جگہ کم ہے: $free MB"))
     }
 
     // Opens the feedback form on GitHub with the version and phone already filled in
-    private fun feedback() {
+    internal fun feedback() {
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
             "https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues/new?template=feedback.yml&version=$version&phone=" +
@@ -580,7 +482,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     // Reads the newest version from the release page's redirect, which has no hourly API limit
-    private fun checkUpdate(asked: Boolean = false) {
+    internal fun checkUpdate(asked: Boolean = false) {
         val repo = "https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest"
         @Suppress("DEPRECATION") val installed = packageManager.getPackageInfo(packageName, 0).versionCode
         kotlin.concurrent.thread {
@@ -608,7 +510,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
     }
 
-    private fun openFile(uri: android.net.Uri) {
+    internal fun openFile(uri: android.net.Uri) {
         for (type in listOf("text/csv", "text/comma-separated-values", "text/plain")) {
             try {
                 startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
@@ -620,85 +522,21 @@ class MainActivity : ComponentActivity(), LocationListener {
         toast("File saved, but no app can open CSV")
     }
 
-    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+    internal fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
-    private fun start() {
-        if (!granted(CAMERA)) return toast("Camera permission is needed")
-        camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE)
-        camera.imageCaptureMode = if (prefs.getInt("speed", 0) == 1) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
-            else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-        val shape = androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setAspectRatioStrategy(
-            if (prefs.getInt("ratio", 0) == 1) androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
-            else androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
-        camera.previewResolutionSelector = shape
-        camera.imageCaptureResolutionSelector = shape
-        val quality = listOf(Quality.SD, Quality.HD, Quality.FHD)[prefs.getInt("quality", 1)]
-        camera.videoCaptureQualitySelector = QualitySelector.from(
-            quality, FallbackStrategy.lowerQualityOrHigherThan(quality))
-        camera.initializationFuture.addListener({
-            try {
-                camera.cameraSelector = when {
-                    camera.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
-                    else -> CameraSelector.DEFAULT_FRONT_CAMERA
-                }
-                val overlay = OverlayEffect(
-                    CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
-                    0, Handler(drawThread.looper)) { toast("Stamp error: ${it.message}") }
-                overlay.setOnDrawListener { frame ->
-                    val c = frame.overlayCanvas
-                    c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                    val crop = frame.cropRect
-                    val turn = frame.rotationDegrees
-                    val w = if (turn % 180 == 0) crop.width() else crop.height()
-                    val h = if (turn % 180 == 0) crop.height() else crop.width()
-                    c.save()
-                    c.translate(crop.exactCenterX(), crop.exactCenterY())
-                    c.rotate(-turn.toFloat())
-                    if (frame.isMirroring) c.scale(-1f, 1f)
-                    c.translate(-w / 2f, -h / 2f)
-                    if (!cleanVideo) stamp(c, w.toFloat(), h.toFloat())
-                    c.restore()
-                    true
-                }
-                effect = overlay
-                camera.setEffects(setOf(overlay))
-                camera.bindToLifecycle(this)
-            } catch (e: Exception) { toast("Camera not available: ${e.message}") }
-        }, ContextCompat.getMainExecutor(this))
-    }
-
-    private val items = listOf("Name and designation", "School and EMIS", "Markaz, Tehsil, District",
+    internal val items = listOf("Name and designation", "School and EMIS", "Markaz, Tehsil, District",
         "Visit type", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address", "Compass direction")
 
-    private fun on(item: String): Boolean {
-        val i = items.indexOf(item)
-        return when (prefs.getInt("template", 1)) {
-            0 -> i == 4 || i == 7 || i == 8
-            1 -> i != 6
-            2 -> true
-            else -> prefs.getBoolean("show_$item", true)
-        }
-    }
-
-    private fun org() = prefs.getString("org", "").orEmpty()
-
-    private val fieldLabels = listOf("Your name", "Role or job title", "Area", "City or town", "District",
+    internal val fieldLabels = listOf("Your name", "Role or job title", "Area", "City or town", "District",
         "Site or project name", "Reference number", "Category")
-    private val itemLabels = listOf("Name and role", "Site and reference", "Area, city, district",
+    internal val itemLabels = listOf("Name and role", "Site and reference", "Area, city, district",
         "Category", "Coordinates", "Accuracy", "Altitude", "Date and time", "Dark background", "Address", "Compass direction")
 
-    private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
-
-    private val groupNames = linkedMapOf("org" to "Organisation", "name" to "Name and role", "site" to "Site and reference",
+    internal val groupNames = linkedMapOf("org" to "Organisation", "name" to "Name and role", "site" to "Site and reference",
         "area" to "Area, city, district", "category" to "Category", "notes" to "Project and notes", "address" to "Address",
         "coords" to "Coordinates", "direction" to "Compass direction", "accuracy" to "Accuracy and altitude", "date" to "Date and time")
 
-    private fun order(): List<String> {
-        val saved = prefs.getString("order", "").orEmpty().split(",").filter { it in groupNames }
-        return saved + groupNames.keys.filter { it !in saved }
-    }
-
-    private fun editOrder() {
+    internal fun editOrder() {
         val keys = order().toMutableList()
         android.app.AlertDialog.Builder(this).setTitle("Tap a line to move it up")
             .setItems(keys.map { groupNames.getValue(it) }.toTypedArray()) { _, i ->
@@ -709,9 +547,9 @@ class MainActivity : ComponentActivity(), LocationListener {
             .setNeutralButton("Reset") { _, _ -> prefs.edit().remove("order").apply() }.show()
     }
 
-    private var lockShown = false
+    internal var lockShown = false
 
-    private fun lockIfNeeded() {
+    internal fun lockIfNeeded() {
         val pin = prefs.getString("pin", null) ?: return
         val away = leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 60_000
         if (lockShown || (unlocked && !away)) return
@@ -743,7 +581,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         super.onStop()
     }
 
-    private fun guide() {
+    internal fun guide() {
         val text = t("""1. Allow camera, microphone and location.
 2. Wait until the GPS dot turns green.
 3. Tap the shutter for a photo, or the red button for video.
@@ -764,7 +602,7 @@ Coordinates work without internet. Address and online map need internet.""",
             .setPositiveButton("OK", null).show()
     }
 
-    private fun firstStart() {
+    internal fun firstStart() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
         fun input(hintText: String, value: String) = EditText(this).apply {
             hint = hintText; setText(value); setSingleLine(); box.addView(this)
@@ -782,63 +620,33 @@ Coordinates work without internet. Address and online map need internet.""",
     }
 
 
-    // Free text placed on the picture at the chosen spot
-    private fun drawNote(c: Canvas, w: Float, h: Float) {
-        noteBox = null
-        if (!prefs.getBoolean("notes_on_picture", false)) return
-        val words = listOf("project", "notes").map { prefs.getString(it, "").orEmpty() }.filter { it.isNotEmpty() }
-        if (words.isEmpty()) return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.textSize = minOf(w, h) * (20 + prefs.getInt("note_size", 30)) / 1000f
-        paint.color = prefs.getInt("note_rgb", Color.YELLOW)
-        paint.typeface = font("note_font", prefs.getBoolean("note_bold", false))
-        paint.setShadowLayer(paint.textSize / 8, 0f, 0f, if (paint.color == Color.BLACK) Color.WHITE else Color.BLACK)
-        val rows = words.flatMap { wrap(paint, it, w * prefs.getInt("note_w", 90) / 100f) }
-        val x = (w - rows.maxOf { paint.measureText(it) }) * prefs.getInt("note_x", 50) / 100f
-        val y = (h - rows.size * paint.textSize * 1.3f) * prefs.getInt("note_y", 10) / 100f
-        val wide = rows.maxOf { paint.measureText(it) }
-        val tall = rows.size * paint.textSize * 1.3f
-        noteBox = RectF(x / w, y / h, (x + wide) / w, (y + tall) / h)
-        frameShape = w / h
-        if (prefs.getBoolean("note_back", false)) {
-            val back = Paint().apply { color = 0x99000000.toInt() }
-            c.drawRect(x - paint.textSize / 3, y, x + wide + paint.textSize / 3, y + tall + paint.textSize / 4, back)
-        }
-        rows.forEachIndexed { i, row -> c.drawText(row, x, y + paint.textSize * (1 + i * 1.3f), paint) }
-    }
-
-    @Volatile private var noteBox: RectF? = null
-    @Volatile private var stampBox: RectF? = null
-    @Volatile private var frameShape = 0.75f
-    private var held: RectF? = null
-    private var holdingNote = false
-    private var downX = 0f
-    private var downY = 0f
-    private var dragged = false
+    @Volatile internal var noteBox: RectF? = null
+    @Volatile internal var stampBox: RectF? = null
+    @Volatile internal var frameShape = 0.75f
+    internal var held: RectF? = null
+    internal var holdingNote = false
+    internal var downX = 0f
+    internal var downY = 0f
+    internal var dragged = false
 
     // Tap the note or the stamp on the preview to adjust it; drag the note to move it
 
 
-    private val fonts = listOf("Sans" to "sans-serif", "Condensed" to "sans-serif-condensed", "Light" to "sans-serif-light",
+    internal val fonts = listOf("Sans" to "sans-serif", "Condensed" to "sans-serif-condensed", "Light" to "sans-serif-light",
         "Medium" to "sans-serif-medium", "Heavy" to "sans-serif-black", "Serif" to "serif", "Mono" to "monospace",
         "Casual" to "casual", "Script" to "cursive", "Small caps" to "sans-serif-smallcaps")
-    private val palette = listOf(Color.WHITE, Color.YELLOW, 0xFFFF8A00.toInt(), 0xFFE53935.toInt(), 0xFFEC407A.toInt(),
+    internal val palette = listOf(Color.WHITE, Color.YELLOW, 0xFFFF8A00.toInt(), 0xFFE53935.toInt(), 0xFFEC407A.toInt(),
         0xFF43A047.toInt(), Color.CYAN, 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt(), Color.BLACK)
-    private lateinit var previewArea: FrameLayout
-    private var selector: android.view.View? = null
-    private var toolPanel: android.view.View? = null
+    internal lateinit var previewArea: FrameLayout
+    internal var selector: android.view.View? = null
+    internal var toolPanel: android.view.View? = null
 
-    private fun font(key: String, bold: Boolean): Typeface =
-        Typeface.create(fonts[prefs.getInt(key, 0).coerceIn(0, fonts.size - 1)].second, if (bold) Typeface.BOLD else Typeface.NORMAL)
-
-    private fun stampPercent() = prefs.getInt("stamp_pct", listOf(77, 100, 131)[prefs.getInt("size", 1)])
-
-    private fun rounded(colour: Int, radius: Float) = android.graphics.drawable.GradientDrawable().apply {
+    internal fun rounded(colour: Int, radius: Float) = android.graphics.drawable.GradientDrawable().apply {
         setColor(colour); cornerRadius = radius
     }
 
     // A scrolling row of colour circles; the chosen one has an orange ring
-    private fun colourRow(start: Int, pick: (Int) -> Unit): android.view.View {
+    internal fun colourRow(start: Int, pick: (Int) -> Unit): android.view.View {
         val dp = resources.displayMetrics.density
         val row = LinearLayout(this)
         fun paintAll(chosen: Int) = palette.forEachIndexed { i, colour ->
@@ -855,7 +663,7 @@ Coordinates work without internet. Address and online map need internet.""",
     }
 
     // A scrolling row of font samples, each written in its own font
-    private fun fontRow(start: Int, pick: (Int) -> Unit): android.view.View {
+    internal fun fontRow(start: Int, pick: (Int) -> Unit): android.view.View {
         val dp = resources.displayMetrics.density
         val row = LinearLayout(this)
         fun mark(chosen: Int) = fonts.indices.forEach {
@@ -873,30 +681,17 @@ Coordinates work without internet. Address and online map need internet.""",
         return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     }
 
-    @Volatile private var stampTextShare = 0.6f
-
-    private fun wrap(paint: Paint, text: String, room: Float): List<String> {
-        val rows = mutableListOf<String>()
-        for (part in text.split("\n")) {
-            var rest = part.trim()
-            while (rest.isNotEmpty()) {
-                var n = paint.breakText(rest, true, room, null).coerceAtLeast(1)
-                if (n < rest.length) rest.lastIndexOf(' ', n).let { if (it > 0) n = it }
-                rows += rest.take(n).trim(); rest = rest.drop(n).trim()
-            }
-        }
-        return rows
-    }
+    @Volatile internal var stampTextShare = 0.6f
 
     // Where the picture sits inside the preview, in pixels
-    private fun onScreen(box: RectF, v: android.view.View): RectF {
+    internal fun onScreen(box: RectF, v: android.view.View): RectF {
         val wide = minOf(v.width.toFloat(), v.height * frameShape)
         val tall = wide / frameShape
         val left = (v.width - wide) / 2; val top = (v.height - tall) / 2
         return RectF(left + box.left * wide, top + box.top * tall, left + box.right * wide, top + box.bottom * tall)
     }
 
-    private fun touchText(v: android.view.View, e: android.view.MotionEvent): Boolean {
+    internal fun touchText(v: android.view.View, e: android.view.MotionEvent): Boolean {
         val note = noteBox?.let { onScreen(it, v) }?.contains(e.x, e.y) == true
         val stamp = stampBox?.let { onScreen(it, v) }?.contains(e.x, e.y) == true
         if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { holdingNote = note; if (note || stamp) return true; return false }
@@ -904,13 +699,13 @@ Coordinates work without internet. Address and online map need internet.""",
         return note || stamp
     }
 
-    private fun closeEditor() {
+    internal fun closeEditor() {
         selector?.let { previewArea.removeView(it) }; toolPanel?.let { previewArea.removeView(it) }
         selector = null; toolPanel = null
     }
 
     // Selection box with a resize handle, plus fonts and colours
-    private fun edit(note: Boolean) {
+    internal fun edit(note: Boolean) {
         closeEditor()
         val dp = resources.displayMetrics.density
         fun box() = if (note) noteBox else stampBox
@@ -1036,9 +831,9 @@ Coordinates work without internet. Address and online map need internet.""",
         })
     }
 
-    private fun adjustNote() { previewArea.post { edit(true) } }
+    internal fun adjustNote() { previewArea.post { edit(true) } }
 
-    private fun additionalNotes() {
+    internal fun additionalNotes() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
         fun input(key: String, hintText: String) = EditText(this).apply {
             hint = hintText; setText(prefs.getString(key, "")); box.addView(this)
@@ -1061,110 +856,7 @@ Coordinates work without internet. Address and online map need internet.""",
             .setNegativeButton("Cancel", null).show()
     }
 
-    // Changes show on the live preview while the sliders move
-
-    private fun stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date()) {
-        drawNote(c, w, h)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.typeface = font("stamp_font", false)
-        val lines = mutableListOf<String>()
-        val groups = mutableMapOf<String, List<String>>()
-        val captions = prefs.getBoolean("captions", false)
-        fun flush(key: String, caption: String = "") {
-            if (lines.isNotEmpty()) {
-                if (captions && caption.isNotEmpty()) lines[0] = "$caption: ${lines[0]}"
-                groups[key] = lines.toList(); lines.clear()
-            }
-        }
-        fun add(vararg parts: String) {
-            val t = parts.filter { it.isNotEmpty() }.joinToString("  |  ")
-            if (t.isNotEmpty()) lines += t
-        }
-        if (prefs.getInt("template", 1) != 0) add(prefs.getString("dept", "").orEmpty(), org())
-        flush("org", "Organisation")
-        if (on(items[0])) add(detail(0), detail(1))
-        flush("name", "Name")
-        if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "Ref " + detail(6))
-        flush("site", "Site")
-        if (on(items[2])) add(detail(2), detail(3), detail(4))
-        flush("area", "Area")
-        if (on(items[3])) add(detail(7))
-        flush("category", "Category")
-        for ((key, title) in listOf("project" to "Project", "notes" to "Notes")) {
-            val value = prefs.getString(key, "").orEmpty()
-            if (value.isEmpty() || !prefs.getBoolean("notes_on_stamp", true)) continue
-            lines += "$title: $value"
-        }
-        flush("notes")
-        if (l == null) lines += "NO GPS FIX" else {
-            val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
-            @Suppress("DEPRECATION") val mock = l.isFromMockProvider
-            // warnings stay on even when the GPS items are switched off
-            val flag = when {
-                mock -> "MOCK LOCATION"
-                age > 15 -> "OLD FIX ${age}s"
-                !l.hasAccuracy() || l.accuracy > 30 -> "WEAK GPS"
-                else -> ""
-            }
-            val place = address
-            if (on(items[9]) && place != null && place.first.distanceTo(l) < 50) {
-                lines += place.second
-            }
-            flush("address", "Address")
-            if (on(items[4])) lines += coordinates(l)
-            flush("coords", "Location")
-            val h = heading
-            if (on(items[10]) && h != null) lines += "Direction " +
-                listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((h + 22.5f) / 45).toInt() % 8] + " (${h.toInt()}°)"
-            flush("direction")
-            add(if (on(items[5])) String.format(Locale.US, "Accuracy %.0f m", l.accuracy) else "",
-                if (on(items[6]) && l.hasAltitude()) String.format(Locale.US, "Altitude %.0f m", l.altitude) else "",
-                flag)
-        }
-        flush(if (l == null) "coords" else "accuracy")
-        if (on(items[7])) lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
-        flush("date", "Date")
-        order().forEach { key -> groups[key]?.let { lines += it } }
-        if (lines.isEmpty()) return
-        var size = minOf(w, h) / 34f * stampPercent() / 100f
-        val mark = logo
-        val box = if (mark == null) 0f else minOf(w, h) * listOf(0.10f, 0.16f, 0.24f)[prefs.getInt("logo_size", 1)]
-        var rows: List<String>
-        while (true) {
-            paint.textSize = size
-            val room = minOf(w - 4 * size - box, w * prefs.getInt("stamp_w", 80) / 100f).coerceAtLeast(size * 4)
-            rows = lines.flatMap { wrap(paint, it, room) }
-            if (rows.size * size * 1.4f <= h * 0.85f || size < 8f) break
-            size *= 0.9f
-        }
-        lines.clear(); lines.addAll(rows)
-        val widest = lines.maxOf { paint.measureText(it) }
-        stampTextShare = widest / w
-        val pad = size * 0.6f
-        val height = maxOf(size * (lines.size * 1.4f) + pad * 1.4f, box + pad * 2)
-        val boxWidth = widest + pad * 2 + if (mark == null) 0f else box + pad
-        val corner = prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0)
-        val x = if (corner % 2 == 0) pad else w - pad - boxWidth
-        val y = if (corner < 2) h - pad - height else pad
-        stampBox = RectF(x / w, y / h, (x + boxWidth) / w, (y + height) / h)
-        frameShape = w / h
-        val dim = prefs.getInt("dim", 60)
-        if (on(items[8]) && dim > 0) {
-            paint.color = Color.argb(dim * 255 / 100, 0, 0, 0)
-            c.drawRoundRect(RectF(x, y, x + boxWidth, y + height), pad, pad, paint)
-        } else paint.setShadowLayer(size / 8, 0f, 0f, Color.BLACK)
-        paint.color = prefs.getInt("stamp_rgb", Color.WHITE)
-        var textX = x + pad
-        if (mark != null) {
-            val scale = box / maxOf(mark.width, mark.height)
-            val up = y + (height - mark.height * scale) / 2
-            c.drawBitmap(mark, null, RectF(textX, up, textX + mark.width * scale, up + mark.height * scale), paint)
-            textX += box + pad
-        }
-        lines.forEachIndexed { i, t -> c.drawText(t, textX, y + pad * 0.4f + size * (i * 1.4f + 1.2f), paint) }
-    }
-
-    private fun settings() {
+    internal fun settings() {
         val dp = resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), px(4), px(12), px(24)) }
@@ -1344,34 +1036,34 @@ Coordinates work without internet. Address and online map need internet.""",
         dialog.show()
     }
 
-    private fun activeVisit(): String? = prefs.getString("active", null)
+    internal fun activeVisit(): String? = prefs.getString("active", null)
 
-    private fun csvRow(values: List<Any?>) =
+    internal fun csvRow(values: List<Any?>) =
         values.joinToString(",") { "\"" + (it?.toString() ?: "").replace("\"", "\"\"") + "\"" } + "\n"
 
     @Synchronized
-    private fun log(visit: String?, event: String, value: String) {
+    internal fun log(visit: String?, event: String, value: String) {
         if (visit == null) return
         if (!visits.exists()) visits.writeText("visit_id,time,event,value,latitude,longitude,accuracy_m\n")
         val l = fix
         visits.appendText(csvRow(listOf(visit, Date(), event, value, l?.latitude, l?.longitude, l?.accuracy)))
     }
 
-    private fun exportCsv(visitLog: Boolean) {
+    internal fun exportCsv(visitLog: Boolean) {
         exportVisits = visitLog
         exportSource = null
         if (!(if (visitLog) visits else records).exists()) return toast("Nothing to export yet")
         export.launch(if (visitLog) "geoproof_visits.csv" else "geoproof_records.csv")
     }
 
-    private fun ask(title: String, save: (String) -> Unit) {
+    internal fun ask(title: String, save: (String) -> Unit) {
         val input = EditText(this)
         android.app.AlertDialog.Builder(this).setTitle(title).setView(input)
             .setPositiveButton("Save") { _, _ -> input.text.toString().trim().let { if (it.isNotEmpty()) save(it) } }
             .setNegativeButton("Cancel", null).show()
     }
 
-    private fun visitMenu() {
+    internal fun visitMenu() {
         val id = activeVisit()
         val items = if (id == null) arrayOf("Start visit", "Past visits", "Export visit log")
             else arrayOf("Take BEFORE photo", "Take AFTER photo", "Add observation", "Add finding", "Add follow-up",
@@ -1395,148 +1087,6 @@ Coordinates work without internet. Address and online map need internet.""",
                 else -> ask(item) { log(id, item.removePrefix("Add "), it) }
             }
         }.show()
-    }
-
-    private fun flip() {
-        if (effect == null || recording != null) return
-        val next = if (camera.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA)
-            CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        if (camera.hasCamera(next)) { camera.cameraSelector = next; torch = false; torchButton?.clearColorFilter() }
-    }
-
-    private fun values(mime: String, folder: String) = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "GPS_" + System.currentTimeMillis())
-        put(MediaStore.MediaColumns.MIME_TYPE, mime)
-        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GeoProof")
-    }
-
-    // Android 9 and older ignore RELATIVE_PATH, so give the full file path
-    private fun place(v: ContentValues, folder: String) {
-        if (Build.VERSION.SDK_INT >= 29) return
-        val dir = File(Environment.getExternalStoragePublicDirectory(folder), "GeoProof").apply { mkdirs() }
-        @Suppress("DEPRECATION")
-        v.put(MediaStore.MediaColumns.DATA, File(dir, v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME)).absolutePath)
-    }
-
-    private fun canSave() = Build.VERSION.SDK_INT >= 29 || granted(WRITE_EXTERNAL_STORAGE)
-
-    private fun takePhoto() {
-        if (effect == null || !canSave()) return toast("Camera or storage is not ready")
-        val l = fix?.let { Location(it) }
-        val at = Date()
-        val visit = activeVisit()
-        val mark = tag
-        tag = null
-        warnLowStorage()
-        if (prefs.getBoolean("sound", true)) shutter.play(android.media.MediaActionSound.SHUTTER_CLICK)
-        window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-        capturing = true
-        camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
-            override fun onCaptureSuccess(image: ImageProxy) {
-                try { save(image, l, at, visit, mark) }
-                catch (e: Exception) { toast("Photo failed: ${e.message}") }
-                catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
-                finally { image.close(); capturing = false }
-            }
-            override fun onError(e: ImageCaptureException) { capturing = false; toast("Photo failed: ${e.message}") }
-        })
-    }
-
-    private fun write(name: String, folder: String, bytes: ByteArray) {
-        val v = values("image/jpeg", folder).apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
-        place(v, folder)
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
-        contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
-        prefs.edit().putString("last", uri.toString()).putBoolean("last_video", false).apply()
-    }
-
-    private fun hash(b: ByteArray) =
-        MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
-
-    @Synchronized
-    private fun record(id: String, at: Date, l: Location?, originalHash: String, stampedHash: String) {
-        if (!records.exists()) records.writeText("id,time,latitude,longitude,accuracy_m,provider," +
-            fieldLabels.joinToString(",") + ",original_sha256,stamped_sha256,project,notes\n")
-        else if (!records.useLines { it.first() }.endsWith(",project,notes")) {
-            val all = records.readText()
-            records.writeText(all.substringBefore("\n") + ",project,notes\n" + all.substringAfter("\n"))
-        }
-        records.appendText(csvRow(listOf(id, at.toString(), l?.latitude, l?.longitude, l?.accuracy, l?.provider) +
-            fields.indices.map { detail(it) } + listOf(originalHash, stampedHash, prefs.getString("project", ""), prefs.getString("notes", ""))))
-    }
-
-    private fun save(image: ImageProxy, l: Location?, at: Date, visit: String?, mark: String?) {
-        val buffer = image.planes[0].buffer
-        val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
-        val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
-        val keep = prefs.getBoolean("keep_original", true)
-        if (keep) write("${id}_original${suffix()}.jpg", "Pictures", original)
-
-        var full = BitmapFactory.decodeByteArray(original, 0, original.size)!!
-        val r = image.cropRect
-        full = Bitmap.createBitmap(full, r.left, r.top, r.width(), r.height(),
-            Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true)
-        val copy = full.copy(Bitmap.Config.ARGB_8888, true)
-        stamp(Canvas(copy), copy.width.toFloat(), copy.height.toFloat(), l, at)
-        val out = java.io.ByteArrayOutputStream()
-        copy.compress(Bitmap.CompressFormat.JPEG, listOf(100, 95, 85, 70)[prefs.getInt("jpeg", 1)], out)
-        val stamped = out.toByteArray()
-        write("${id}_stamped${suffix()}.jpg", "Pictures", stamped)
-
-        record(id, at, l, if (keep) hash(original) else "", hash(stamped))
-        log(visit, "photo", id)
-        showLast()
-        if (mark != null) log(visit, mark, id)
-        toast(if (keep) "Photo and original saved" else "Photo saved")
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun toggleVideo() {
-        recording?.let { it.stop(); return }
-        if (effect == null || !canSave()) return toast("Camera or storage is not ready")
-        val v = values("video/mp4", "Movies")
-        val started = Date()
-        val startFix = fix?.let { Location(it) }
-        val videoId = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(started)
-        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "${videoId}_video${suffix()}.mp4")
-        place(v, "Movies")
-        warnLowStorage()
-        val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
-            .setContentValues(v).build()
-        val visit = activeVisit()
-        cleanVideo = !prefs.getBoolean("stamp_video", true)
-        try {
-            recording = camera.startRecording(out, AudioConfig.create(granted(RECORD_AUDIO)),
-                ContextCompat.getMainExecutor(this)) { event ->
-                if (event is VideoRecordEvent.Start) {
-                    live = true
-                    videoButton.setImageResource(R.drawable.btn_stop)
-                    pauseButton.text = t("Pause", "وقفہ")
-                    pauseButton.visibility = android.view.View.VISIBLE
-                }
-                if (event is VideoRecordEvent.Status) elapsed = event.recordingStats.recordedDurationNanos / 1_000_000_000
-                if (event is VideoRecordEvent.Finalize) {
-                    pauseButton.visibility = android.view.View.GONE
-                    paused = false
-                    recording = null
-                    live = false
-                    trackId = null
-                    cleanVideo = false
-                    videoButton.setImageResource(R.drawable.btn_record)
-                    if (!event.hasError()) {
-                        prefs.edit().putString("last", event.outputResults.outputUri.toString())
-                            .putBoolean("last_video", true).apply()
-                        showLast()
-                    }
-                    if (!event.hasError()) record(videoId, started, startFix, "", "")
-                    if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
-                    toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
-                }
-            }
-            trackId = videoId
-            fix?.let { track(it) }
-            elapsed = 0; paused = false
-        } catch (e: Exception) { cleanVideo = false; toast("Recording failed: ${e.message}") }
     }
 
     @SuppressLint("MissingPermission")
@@ -1588,5 +1138,5 @@ Coordinates work without internet. Address and online map need internet.""",
     @Deprecated("Deprecated in Java")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
-    private fun toast(s: String) = runOnUiThread { Toast.makeText(this, s, Toast.LENGTH_SHORT).show() }
+    internal fun toast(s: String) = runOnUiThread { Toast.makeText(this, s, Toast.LENGTH_SHORT).show() }
 }
