@@ -271,6 +271,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (Build.VERSION.SDK_INT <= 28) wanted += WRITE_EXTERNAL_STORAGE
         ask.launch(wanted.toTypedArray())
         checkUpdate()
+        if (!prefs.getBoolean("setup_done", false) && org().isEmpty() && detail(0).isEmpty()) firstStart()
     }
 
     private lateinit var status: TextView
@@ -625,6 +626,13 @@ class MainActivity : ComponentActivity(), LocationListener {
     private fun start() {
         if (!granted(CAMERA)) return toast("Camera permission is needed")
         camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE)
+        camera.imageCaptureMode = if (prefs.getInt("speed", 0) == 1) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+            else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+        val shape = androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setAspectRatioStrategy(
+            if (prefs.getInt("ratio", 0) == 1) androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+            else androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
+        camera.previewResolutionSelector = shape
+        camera.imageCaptureResolutionSelector = shape
         val quality = listOf(Quality.SD, Quality.HD, Quality.FHD)[prefs.getInt("quality", 1)]
         camera.videoCaptureQualitySelector = QualitySelector.from(
             quality, FallbackStrategy.lowerQualityOrHigherThan(quality))
@@ -682,18 +690,70 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     private fun detail(i: Int) = prefs.getString(fields[i].first, fields[i].second).orEmpty().trim()
 
+    private val groupNames = linkedMapOf("org" to "Organisation", "name" to "Name and role", "site" to "Site and reference",
+        "area" to "Area, city, district", "category" to "Category", "notes" to "Project and notes", "address" to "Address",
+        "coords" to "Coordinates", "direction" to "Compass direction", "accuracy" to "Accuracy and altitude", "date" to "Date and time")
+
+    private fun order(): List<String> {
+        val saved = prefs.getString("order", "").orEmpty().split(",").filter { it in groupNames }
+        return saved + groupNames.keys.filter { it !in saved }
+    }
+
+    private fun editOrder() {
+        val keys = order().toMutableList()
+        android.app.AlertDialog.Builder(this).setTitle("Tap a line to move it up")
+            .setItems(keys.map { groupNames.getValue(it) }.toTypedArray()) { _, i ->
+                if (i > 0) java.util.Collections.swap(keys, i, i - 1)
+                prefs.edit().putString("order", keys.joinToString(",")).apply()
+                editOrder()
+            }.setPositiveButton("Done", null)
+            .setNeutralButton("Reset") { _, _ -> prefs.edit().remove("order").apply() }.show()
+    }
+
+    private fun firstStart() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
+        fun input(hintText: String, value: String) = EditText(this).apply {
+            hint = hintText; setText(value); setSingleLine(); box.addView(this)
+        }
+        val name = input("Your name", detail(0))
+        val company = input("Organisation or company", org())
+        val project = input("Project name", prefs.getString("project", "").orEmpty())
+        box.addView(Button(this).apply { text = "Add logo"; setOnClickListener { pickLogo.launch("image/*") } })
+        android.app.AlertDialog.Builder(this).setTitle("Set up GPS Camera (all optional)")
+            .setView(ScrollView(this).apply { addView(box) }).setCancelable(false)
+            .setPositiveButton("Start") { _, _ ->
+                prefs.edit().putBoolean("setup_done", true).putString(fields[0].first, name.text.toString().trim())
+                    .putString("org", company.text.toString().trim())
+                    .putString("project", project.text.toString().trim()).apply()
+                recreate()
+            }.show()
+    }
+
     private fun stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date()) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val lines = mutableListOf<String>()
+        val groups = mutableMapOf<String, List<String>>()
+        val captions = prefs.getBoolean("captions", false)
+        fun flush(key: String, caption: String = "") {
+            if (lines.isNotEmpty()) {
+                if (captions && caption.isNotEmpty()) lines[0] = "$caption: ${lines[0]}"
+                groups[key] = lines.toList(); lines.clear()
+            }
+        }
         fun add(vararg parts: String) {
             val t = parts.filter { it.isNotEmpty() }.joinToString("  |  ")
             if (t.isNotEmpty()) lines += t
         }
         if (prefs.getInt("template", 1) != 0) add(prefs.getString("dept", "").orEmpty(), org())
+        flush("org", "Organisation")
         if (on(items[0])) add(detail(0), detail(1))
+        flush("name", "Name")
         if (on(items[1])) add(detail(5), if (detail(6).isEmpty()) "" else "Ref " + detail(6))
+        flush("site", "Site")
         if (on(items[2])) add(detail(2), detail(3), detail(4))
+        flush("area", "Area")
         if (on(items[3])) add(detail(7))
+        flush("category", "Category")
         for ((key, title) in listOf("project" to "Project", "notes" to "Notes")) {
             val value = prefs.getString(key, "").orEmpty()
             if (value.isEmpty() || !prefs.getBoolean("show_$key", true)) continue
@@ -703,6 +763,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             }
             lines += row
         }
+        flush("notes")
         if (l == null) lines += "NO GPS FIX" else {
             val age = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000_000
             @Suppress("DEPRECATION") val mock = l.isFromMockProvider
@@ -722,15 +783,21 @@ class MainActivity : ComponentActivity(), LocationListener {
                 }
                 lines += row
             }
+            flush("address", "Address")
             if (on(items[4])) lines += coordinates(l)
+            flush("coords", "Location")
             val h = heading
             if (on(items[10]) && h != null) lines += "Direction " +
                 listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((h + 22.5f) / 45).toInt() % 8] + " (${h.toInt()}°)"
+            flush("direction")
             add(if (on(items[5])) String.format(Locale.US, "Accuracy %.0f m", l.accuracy) else "",
                 if (on(items[6]) && l.hasAltitude()) String.format(Locale.US, "Altitude %.0f m", l.altitude) else "",
                 flag)
         }
+        flush(if (l == null) "coords" else "accuracy")
         if (on(items[7])) lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
+        flush("date", "Date")
+        order().forEach { key -> groups[key]?.let { lines += it } }
         if (lines.isEmpty()) return
         var size = minOf(w, h) / listOf(44f, 34f, 26f)[prefs.getInt("size", 1)]
         val mark = logo
@@ -839,6 +906,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         mark.addView(Button(this).apply {
             text = t("Choose logo", "لوگو منتخب کریں"); setOnClickListener { pickLogo.launch("image/*") }
         })
+        val captionBox = mark.toggle(t("Show captions", "عنوان دکھائیں"), prefs.getBoolean("captions", false))
+        mark.addView(Button(this).apply { text = t("Stamp line order", "سطروں کی ترتیب"); setOnClickListener { editOrder() } })
         val custom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; mark.addView(this) }
         custom.caption(t("Show on stamp", "مہر پر دکھائیں"))
         val shows = items.map { custom.toggle(itemLabels[items.indexOf(it)], prefs.getBoolean("show_$it", true)) }
@@ -855,6 +924,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         media.addView(Button(this).apply {
             text = t("Choose gallery app", "گیلری ایپ منتخب کریں"); setOnClickListener { chooseGallery() }
         })
+        val jpegBox = media.choice("Stamped photo quality",
+            listOf("100 (largest)", "95 (recommended)", "85", "70 (small files)"), prefs.getInt("jpeg", 1))
+        val ratioBox = media.choice("Photo shape", listOf("4:3", "16:9"), prefs.getInt("ratio", 0))
+        val speedBox = media.choice("Capture mode", listOf("Best quality", "Fast"), prefs.getInt("speed", 0))
         val qualityBox = media.choice(t("Video quality", "ویڈیو کا معیار"),
             listOf("480p (small files)", "720p", "1080p (large files)"), prefs.getInt("quality", 1))
         val videoBox = media.toggle(t("Stamp on videos", "ویڈیو پر مہر"), prefs.getBoolean("stamp_video", true))
@@ -893,6 +966,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                     putBoolean("keep_original", keepBox.isChecked)
                     putBoolean("stamp_video", videoBox.isChecked)
                     putInt("quality", qualityBox.selectedItemPosition)
+                    putBoolean("captions", captionBox.isChecked)
+                    putInt("jpeg", jpegBox.selectedItemPosition)
+                    putInt("ratio", ratioBox.selectedItemPosition)
+                    putInt("speed", speedBox.selectedItemPosition)
                     putInt("format", formatBox.selectedItemPosition)
                     putBoolean("name_project", nameProject.isChecked)
                     putBoolean("name_ref", nameRef.isChecked)
@@ -1039,7 +1116,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val copy = full.copy(Bitmap.Config.ARGB_8888, true)
         stamp(Canvas(copy), copy.width.toFloat(), copy.height.toFloat(), l, at)
         val out = java.io.ByteArrayOutputStream()
-        copy.compress(Bitmap.CompressFormat.JPEG, 92, out)
+        copy.compress(Bitmap.CompressFormat.JPEG, listOf(100, 95, 85, 70)[prefs.getInt("jpeg", 1)], out)
         val stamped = out.toByteArray()
         write("${id}_stamped${suffix()}.jpg", "Pictures", stamped)
 
