@@ -261,6 +261,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             setBackgroundColor(Color.BLACK)
             addView(top)
             addView(status)
+            previewArea = view
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(capture)
         })
@@ -729,8 +730,6 @@ Coordinates work without internet. Address and online map need internet.""",
             }.show()
     }
 
-    private val noteColours = listOf("White" to Color.WHITE, "Yellow" to Color.YELLOW, "Orange" to 0xFFFF8A00.toInt(),
-        "Red" to Color.RED, "Green" to Color.GREEN, "Black" to Color.BLACK)
 
     // Free text placed on the picture at the chosen spot
     private fun drawNote(c: Canvas, w: Float, h: Float) {
@@ -740,8 +739,8 @@ Coordinates work without internet. Address and online map need internet.""",
         if (words.isEmpty()) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.textSize = minOf(w, h) * (20 + prefs.getInt("note_size", 30)) / 1000f
-        paint.color = noteColours[prefs.getInt("note_colour", 1)].second
-        if (prefs.getBoolean("note_bold", false)) paint.typeface = Typeface.DEFAULT_BOLD
+        paint.color = prefs.getInt("note_rgb", Color.YELLOW)
+        paint.typeface = font("note_font", prefs.getBoolean("note_bold", false))
         paint.setShadowLayer(paint.textSize / 8, 0f, 0f, if (paint.color == Color.BLACK) Color.WHITE else Color.BLACK)
         val rows = mutableListOf<String>()
         for (part in words) {
@@ -775,67 +774,184 @@ Coordinates work without internet. Address and online map need internet.""",
     private var dragged = false
 
     // Tap the note or the stamp on the preview to adjust it; drag the note to move it
-    private fun touchText(v: android.view.View, e: android.view.MotionEvent): Boolean {
-        val wide = minOf(v.width.toFloat(), v.height * frameShape)
-        val tall = wide / frameShape
-        val x = (e.x - (v.width - wide) / 2) / wide
-        val y = (e.y - (v.height - tall) / 2) / tall
-        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-            val note = noteBox?.takeIf { it.contains(x, y) }
-            holdingNote = note != null
-            held = note ?: stampBox?.takeIf { it.contains(x, y) }
-            downX = e.x; downY = e.y; dragged = false
-        }
-        val box = held ?: return false
-        if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > 24) dragged = true
-        if (holdingNote && dragged && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
-            val bw = box.width(); val bh = box.height()
-            prefs.edit()
-                .putInt("note_x", (((x - bw / 2) / (1 - bw).coerceAtLeast(0.01f)) * 100).toInt().coerceIn(0, 100))
-                .putInt("note_y", (((y - bh / 2) / (1 - bh).coerceAtLeast(0.01f)) * 100).toInt().coerceIn(0, 100))
-                .apply()
-        }
-        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
-            if (!dragged) { if (holdingNote) adjustNote() else adjustStamp() }
-            held = null
-        }
-        if (e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) held = null
-        return true
+
+
+    private val fonts = listOf("Sans" to "sans-serif", "Condensed" to "sans-serif-condensed", "Light" to "sans-serif-light",
+        "Medium" to "sans-serif-medium", "Heavy" to "sans-serif-black", "Serif" to "serif", "Mono" to "monospace",
+        "Casual" to "casual", "Script" to "cursive", "Small caps" to "sans-serif-smallcaps")
+    private val palette = listOf(Color.WHITE, Color.YELLOW, 0xFFFF8A00.toInt(), 0xFFE53935.toInt(), 0xFFEC407A.toInt(),
+        0xFF43A047.toInt(), Color.CYAN, 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt(), Color.BLACK)
+    private lateinit var previewArea: FrameLayout
+    private var selector: android.view.View? = null
+    private var toolPanel: android.view.View? = null
+
+    private fun font(key: String, bold: Boolean): Typeface =
+        Typeface.create(fonts[prefs.getInt(key, 0).coerceIn(0, fonts.size - 1)].second, if (bold) Typeface.BOLD else Typeface.NORMAL)
+
+    private fun stampPercent() = prefs.getInt("stamp_pct", listOf(77, 100, 131)[prefs.getInt("size", 1)])
+
+    private fun rounded(colour: Int, radius: Float) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(colour); cornerRadius = radius
     }
 
-    private fun adjustStamp() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 0) }
-        fun choice(label: String, key: String, start: Int, options: List<String>) {
-            box.addView(TextView(this).apply { text = label })
-            box.addView(Spinner(this).apply {
-                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
-                setSelection(prefs.getInt(key, start))
-                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
-                        prefs.edit().putInt(key, position).apply()
-                    }
-                    override fun onNothingSelected(p: AdapterView<*>?) {}
-                }
-            })
+    // A scrolling row of colour circles; the chosen one has an orange ring
+    private fun colourRow(start: Int, pick: (Int) -> Unit): android.view.View {
+        val dp = resources.displayMetrics.density
+        val row = LinearLayout(this)
+        fun paintAll(chosen: Int) = palette.forEachIndexed { i, colour ->
+            row.getChildAt(i).background = rounded(colour, 40 * dp).apply {
+                setStroke(((if (colour == chosen) 4 else 1) * dp).toInt(), if (colour == chosen) orange else Color.GRAY)
+            }
         }
-        choice("Text size", "size", 1, listOf("Small", "Medium", "Large"))
-        choice("Text colour", "colour", 0, listOf("White", "Yellow", "Orange", "Cyan", "Black"))
-        choice("Position", "corner", 0, listOf("Bottom left", "Bottom right", "Top left", "Top right"))
-        choice("Logo size", "logo_size", 1, listOf("Small", "Medium", "Large"))
-        box.addView(TextView(this).apply { text = "Background darkness" })
-        box.addView(SeekBar(this).apply {
-            max = 100; progress = prefs.getInt("dim", 60)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(b: SeekBar, v: Int, user: Boolean) { prefs.edit().putInt("dim", v).apply() }
-                override fun onStartTrackingTouch(b: SeekBar) {}
-                override fun onStopTrackingTouch(b: SeekBar) {}
-            })
-        })
-        val dialog = android.app.AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton("Done", null).create()
-        dialog.window?.apply { setGravity(Gravity.BOTTOM); clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
-        dialog.show()
+        palette.forEach { colour ->
+            row.addView(android.view.View(this).apply { setOnClickListener { paintAll(colour); pick(colour) } },
+                LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply { setMargins((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt()) })
+        }
+        paintAll(start)
+        return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     }
+
+    // A scrolling row of font samples, each written in its own font
+    private fun fontRow(start: Int, pick: (Int) -> Unit): android.view.View {
+        val dp = resources.displayMetrics.density
+        val row = LinearLayout(this)
+        fun mark(chosen: Int) = fonts.indices.forEach {
+            row.getChildAt(it).background = rounded(if (it == chosen) orange else 0xFF333333.toInt(), 18 * dp)
+        }
+        fonts.forEachIndexed { i, f ->
+            row.addView(TextView(this).apply {
+                text = f.first; typeface = Typeface.create(f.second, Typeface.NORMAL); textSize = 16f
+                setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+                setOnClickListener { mark(i); pick(i) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { setMargins((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt()) })
+        }
+        mark(start)
+        return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+    }
+
+    // Where the picture sits inside the preview, in pixels
+    private fun onScreen(box: RectF, v: android.view.View): RectF {
+        val wide = minOf(v.width.toFloat(), v.height * frameShape)
+        val tall = wide / frameShape
+        val left = (v.width - wide) / 2; val top = (v.height - tall) / 2
+        return RectF(left + box.left * wide, top + box.top * tall, left + box.right * wide, top + box.bottom * tall)
+    }
+
+    private fun touchText(v: android.view.View, e: android.view.MotionEvent): Boolean {
+        val note = noteBox?.let { onScreen(it, v) }?.contains(e.x, e.y) == true
+        val stamp = stampBox?.let { onScreen(it, v) }?.contains(e.x, e.y) == true
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { holdingNote = note; if (note || stamp) return true; return false }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP && (note || stamp)) edit(holdingNote)
+        return note || stamp
+    }
+
+    private fun closeEditor() {
+        selector?.let { previewArea.removeView(it) }; toolPanel?.let { previewArea.removeView(it) }
+        selector = null; toolPanel = null
+    }
+
+    // Selection box with a resize handle, plus fonts and colours
+    private fun edit(note: Boolean) {
+        closeEditor()
+        val dp = resources.displayMetrics.density
+        fun box() = if (note) noteBox else stampBox
+        val sizeKey = if (note) "note_size" else "stamp_pct"
+        fun size() = if (note) prefs.getInt("note_size", 30) else stampPercent()
+        val frame = object : android.view.View(this) {
+            val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; color = Color.WHITE; strokeWidth = 2 * dp
+                pathEffect = DashPathEffect(floatArrayOf(8 * dp, 6 * dp), 0f)
+            }
+            val knob = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF8A00.toInt() }
+            val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 2.5f * dp }
+            var resizing = false
+            var moving = false
+            var startDistance = 1f
+            var startSize = 0
+            var lastX = 0f
+            var lastY = 0f
+
+            fun handle(r: RectF) = PointF(r.right.coerceIn(18 * dp, width - 18 * dp), r.bottom.coerceIn(18 * dp, height - 18 * dp))
+
+            override fun onDraw(c: Canvas) {
+                postInvalidateDelayed(60)
+                val r = onScreen(box() ?: return, this)
+                c.drawRect(r, line)
+                val h = handle(r)
+                c.drawCircle(h.x, h.y, 16 * dp, knob)
+                val a = 7 * dp
+                c.drawLine(h.x - a, h.y - a, h.x + a, h.y + a, arrow)
+                for (side in listOf(-1, 1)) {
+                    c.drawLine(h.x + side * a, h.y + side * a, h.x + side * a - side * 7 * dp, h.y + side * a, arrow)
+                    c.drawLine(h.x + side * a, h.y + side * a, h.x + side * a, h.y + side * a - side * 7 * dp, arrow)
+                }
+            }
+
+            override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+                val r = onScreen(box() ?: return false, this)
+                val distance = Math.hypot((e.x - r.centerX()).toDouble(), (e.y - r.centerY()).toDouble()).toFloat()
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        val h = handle(r)
+                        resizing = Math.hypot((e.x - h.x).toDouble(), (e.y - h.y).toDouble()) < 36 * dp
+                        moving = !resizing && r.contains(e.x, e.y)
+                        if (!resizing && !moving) { closeEditor(); return true }
+                        startDistance = distance.coerceAtLeast(1f); startSize = size(); lastX = e.x; lastY = e.y
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> if (resizing) {
+                        val value = if (note) ((20 + startSize) * distance / startDistance - 20).toInt().coerceIn(0, 150)
+                            else (startSize * distance / startDistance).toInt().coerceIn(50, 170)
+                        prefs.edit().putInt(sizeKey, value).apply()
+                    } else if (moving && note) {
+                        val wide = minOf(width.toFloat(), height * frameShape); val tall = wide / frameShape
+                        val free = box()!!
+                        val x = (prefs.getInt("note_x", 50) + (e.x - lastX) / (wide * (1 - free.width()).coerceAtLeast(0.01f)) * 100).toInt()
+                        val y = (prefs.getInt("note_y", 10) + (e.y - lastY) / (tall * (1 - free.height()).coerceAtLeast(0.01f)) * 100).toInt()
+                        prefs.edit().putInt("note_x", x.coerceIn(0, 100)).putInt("note_y", y.coerceIn(0, 100)).apply()
+                        lastX = e.x; lastY = e.y
+                    }
+                }
+                return true
+            }
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(0xE0121212.toInt(), 16 * dp)
+            setPadding((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt())
+        }
+        val fontKey = if (note) "note_font" else "stamp_font"
+        val colourKey = if (note) "note_rgb" else "stamp_rgb"
+        panel.addView(fontRow(prefs.getInt(fontKey, 0)) { prefs.edit().putInt(fontKey, it).apply() })
+        panel.addView(colourRow(prefs.getInt(colourKey, if (note) Color.YELLOW else Color.WHITE)) { prefs.edit().putInt(colourKey, it).apply() })
+        val buttons = LinearLayout(this)
+        fun action(label: String, run: () -> Unit) = buttons.addView(TextView(this).apply {
+            text = label; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER; minHeight = (44 * dp).toInt()
+            setOnClickListener { run() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        fun flip(key: String) = prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply()
+        if (note) {
+            action("Bold") { flip("note_bold") }
+            action("Background") { flip("note_back") }
+            action("Edit text") { closeEditor(); additionalNotes() }
+        } else {
+            action("Corner") {
+                val now = prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0)
+                prefs.edit().putInt("corner", listOf(1, 3, 0, 2)[now]).apply()
+            }
+            action("Background") { val d = prefs.getInt("dim", 60); prefs.edit().putInt("dim", if (d == 0) 60 else if (d < 80) 90 else 0).apply() }
+            action("Logo size") { prefs.edit().putInt("logo_size", (prefs.getInt("logo_size", 1) + 1) % 3).apply() }
+        }
+        action("✓ Done") { closeEditor() }
+        panel.addView(buttons)
+        val low = (box()?.centerY() ?: 0f) > 0.5f
+        selector = frame; toolPanel = panel
+        previewArea.addView(frame)
+        previewArea.addView(panel, FrameLayout.LayoutParams(-1, -2, if (low) Gravity.TOP else Gravity.BOTTOM).apply {
+            setMargins((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+        })
+    }
+
+    private fun adjustNote() { previewArea.post { edit(true) } }
 
     private fun additionalNotes() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
@@ -861,47 +977,11 @@ Coordinates work without internet. Address and online map need internet.""",
     }
 
     // Changes show on the live preview while the sliders move
-    private fun adjustNote() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 8, 32, 0) }
-        fun slider(label: String, key: String, start: Int) {
-            box.addView(TextView(this).apply { text = label })
-            box.addView(SeekBar(this).apply {
-                max = 100; progress = prefs.getInt(key, start)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(b: SeekBar, v: Int, user: Boolean) { prefs.edit().putInt(key, v).apply() }
-                    override fun onStartTrackingTouch(b: SeekBar) {}
-                    override fun onStopTrackingTouch(b: SeekBar) {}
-                })
-            })
-        }
-        fun tick(label: String, key: String) = box.addView(CheckBox(this).apply {
-            text = label; isChecked = prefs.getBoolean(key, false)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
-        })
-        slider("Size", "note_size", 30)
-        tick("Bold", "note_bold")
-        tick("Dark background", "note_back")
-        slider("Left to right", "note_x", 50)
-        slider("Top to bottom", "note_y", 10)
-        box.addView(Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, noteColours.map { it.first })
-            setSelection(prefs.getInt("note_colour", 1))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
-                    prefs.edit().putInt("note_colour", position).apply()
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) {}
-            }
-        })
-        val dialog = android.app.AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(box) }).setPositiveButton("Done", null)
-            .setNeutralButton("Edit text") { _, _ -> additionalNotes() }.create()
-        dialog.window?.apply { setGravity(Gravity.BOTTOM); clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
-        dialog.show()
-    }
 
     private fun stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date()) {
         drawNote(c, w, h)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.typeface = font("stamp_font", false)
         val lines = mutableListOf<String>()
         val groups = mutableMapOf<String, List<String>>()
         val captions = prefs.getBoolean("captions", false)
@@ -970,7 +1050,7 @@ Coordinates work without internet. Address and online map need internet.""",
         flush("date", "Date")
         order().forEach { key -> groups[key]?.let { lines += it } }
         if (lines.isEmpty()) return
-        var size = minOf(w, h) / listOf(44f, 34f, 26f)[prefs.getInt("size", 1)]
+        var size = minOf(w, h) / 34f * stampPercent() / 100f
         val mark = logo
         val box = if (mark == null) 0f else minOf(w, h) * listOf(0.10f, 0.16f, 0.24f)[prefs.getInt("logo_size", 1)]
         paint.textSize = size
@@ -990,7 +1070,7 @@ Coordinates work without internet. Address and online map need internet.""",
             paint.color = Color.argb(dim * 255 / 100, 0, 0, 0)
             c.drawRoundRect(RectF(x, y, x + boxWidth, y + height), pad, pad, paint)
         } else paint.setShadowLayer(size / 8, 0f, 0f, Color.BLACK)
-        paint.color = listOf(Color.WHITE, Color.YELLOW, orange, Color.CYAN, Color.BLACK)[prefs.getInt("colour", 0)]
+        paint.color = prefs.getInt("stamp_rgb", Color.WHITE)
         var textX = x + pad
         if (mark != null) {
             val scale = box / maxOf(mark.width, mark.height)
@@ -1061,13 +1141,17 @@ Coordinates work without internet. Address and online map need internet.""",
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
                 t("Detailed", "تفصیلی"), t("Custom", "اپنی پسند")), prefs.getInt("template", 1))
-        val size = mark.choice(t("Text size", "حروف کا سائز"),
-            listOf("Small", "Medium", "Large"), prefs.getInt("size", 1))
+        mark.caption(t("Text size", "حروف کا سائز"))
+        val sizeBar = SeekBar(this).apply { max = 120; progress = stampPercent() - 50; mark.addView(this, -1, px(48)) }
+        var pickedFont = prefs.getInt("stamp_font", 0)
+        var pickedColour = prefs.getInt("stamp_rgb", Color.WHITE)
+        mark.caption(t("Font", "فونٹ"))
+        mark.addView(fontRow(pickedFont) { pickedFont = it })
+        mark.caption(t("Text colour", "حروف کا رنگ"))
+        mark.addView(colourRow(pickedColour) { pickedColour = it })
         val cornerBox = mark.choice(t("Position", "مقام"),
             listOf("Bottom left", "Bottom right", "Top left", "Top right"),
             prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0))
-        val colourBox = mark.choice(t("Text colour", "حروف کا رنگ"),
-            listOf("White", "Yellow", "Orange", "Cyan", "Black"), prefs.getInt("colour", 0))
         val logoBox = mark.choice(t("Logo size", "لوگو کا سائز"),
             listOf("Small", "Medium", "Large"), prefs.getInt("logo_size", 1))
         mark.caption(t("Background darkness", "پس منظر کی گہرائی"))
@@ -1135,10 +1219,11 @@ Coordinates work without internet. Address and online map need internet.""",
                     putString("dept", deptInput.text.toString().trim())
                     putString("org", orgInput.text.toString().trim())
                     putInt("corner", cornerBox.selectedItemPosition)
-                    putInt("colour", colourBox.selectedItemPosition)
                     putInt("logo_size", logoBox.selectedItemPosition)
                     putInt("dim", dimBar.progress)
-                    putInt("size", size.selectedItemPosition)
+                    putInt("stamp_pct", sizeBar.progress + 50)
+                    putInt("stamp_font", pickedFont)
+                    putInt("stamp_rgb", pickedColour)
                     putBoolean("urdu", urduBox.isChecked)
                     putBoolean("keep_original", keepBox.isChecked)
                     putBoolean("stamp_video", videoBox.isChecked)
