@@ -124,6 +124,7 @@ internal fun MainActivity.takePhoto() {
     capturing = true
     camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
         override fun onCaptureSuccess(image: ImageProxy) {
+            flashFx()
             try { save(image, l, at, visit, mark) }
             catch (e: Exception) { toast("Photo failed: ${e.message}") }
             catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
@@ -178,5 +179,6 @@ internal fun MainActivity.save(image: ImageProxy, l: Location?, at: Date, visit:
     log(visit, "photo", id)
     showLast()
     if (mark != null) log(visit, mark, id)
+    savedFx()
     toast(if (keep) "Photo and original saved" else "Photo saved")
 }

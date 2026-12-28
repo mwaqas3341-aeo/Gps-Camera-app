@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 setPadding(pad, pad, pad, pad)
                 contentDescription = label
                 setOnClickListener { action(this) }
+                pressFx(this)
             }
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -134,7 +135,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
         val detailsCell = icon(R.drawable.ic_visit, t("Additional notes", "اضافی نوٹس"), 46) { additionalNotes() }
         detailsButton = detailsCell.second
-        val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip() }
+        val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip(); spinFx(it) }
         val tools = listOf(flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 if (camera.cameraInfo?.hasFlashUnit() != true) {
@@ -381,8 +382,10 @@ class MainActivity : ComponentActivity(), LocationListener {
                 else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
             }
             gpsDot.setTextColor(color)
+            blinkFx(gpsDot, color == Color.YELLOW) // blinks only while searching
             status.visibility = if (!live) android.view.View.GONE else android.view.View.VISIBLE
             status.setTextColor(Color.RED)
+            blinkFx(status, live && !paused)
             status.text = String.format(Locale.US, "%s %02d:%02d", if (paused) "❚❚" else "● REC", elapsed / 60, elapsed % 60)
             status.postDelayed(this, 1000)
         }
@@ -989,6 +992,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val pinInput = security.input("New PIN, 4 or more digits (blank keeps current)", "").apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
+        val animBox = general.toggle(t("Animations", "حرکت"), prefs.getBoolean("animations", true))
         val pinOff = security.toggle("Remove PIN", false)
         security.caption("A forgotten PIN cannot be recovered. The PIN locks this app only, not your phone gallery.")
 
@@ -1012,6 +1016,7 @@ Coordinates work without internet. Address and online map need internet.""",
                 text = t("Settings", "ترتیبات"); setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink)); textSize = 19f; gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(barButton(t("Save", "محفوظ")) {
+                prefs.edit().putBoolean("animations", animBox.isChecked).apply()
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
                     fields.forEachIndexed { i, f -> putString(f.first, personInputs[i].text.toString().trim()) }

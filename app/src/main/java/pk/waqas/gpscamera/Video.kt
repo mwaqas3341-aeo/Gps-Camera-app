@@ -64,6 +64,7 @@ internal fun MainActivity.toggleVideo() {
                 }
                 if (!event.hasError()) record(videoId, started, startFix, "", "")
                 if (!event.hasError()) log(visit, "video", v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
+                if (!event.hasError()) savedFx()
                 toast(if (event.hasError()) "Video ended with error ${event.error}" else "Video saved")
             }
         }

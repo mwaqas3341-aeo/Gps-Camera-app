@@ -157,7 +157,7 @@ Decisions: enhance, no rebuild; minimum Android 5.0; no Rive (size); Lucide icon
 | 1 | Fix false states and saving | Tested on phone (v49); Android 5-9 untested, no device |
 | 2 | Split MainActivity into camera, video, GPS, stamp | Built (v50), not yet phone tested |
 | 3 | Light/dark themes, Lucide icons, bottom bar | Written (dark camera screen; other screens follow phone theme); not yet phone tested |
-| 4 | State-based animations with off switch | Todo |
+| 4 | State-based animations with off switch | Written (native Android, no Lottie/Rive); not yet phone tested |
 | 5 | GitHub Actions build and phone tests, incl. Android 5 | Todo |
 
 Step 1 changes: Stop and REC appear only after recording starts; torch/flash report a camera without flash; no repeat capture while one is running; shutter sound reused and released; Android 5-9 saves into the GeoProof folder; "Location off" state.
