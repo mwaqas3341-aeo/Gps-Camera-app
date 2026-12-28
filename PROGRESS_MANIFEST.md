@@ -138,3 +138,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - [ ] Offline map download and use in airplane mode
 - [ ] PIN lock, Urdu, Send feedback
 - [ ] Android 5 to 7 phone; 32-bit phone
+
+- Built (28 Dec): side handle changes the width of the note and stamp; text wraps automatically. Not yet phone tested.

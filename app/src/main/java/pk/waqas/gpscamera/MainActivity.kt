@@ -768,15 +768,7 @@ Coordinates work without internet. Address and online map need internet.""",
         paint.color = prefs.getInt("note_rgb", Color.YELLOW)
         paint.typeface = font("note_font", prefs.getBoolean("note_bold", false))
         paint.setShadowLayer(paint.textSize / 8, 0f, 0f, if (paint.color == Color.BLACK) Color.WHITE else Color.BLACK)
-        val rows = mutableListOf<String>()
-        for (part in words) {
-            var rest = part
-            while (rest.isNotEmpty()) {
-                var n = paint.breakText(rest, true, w * 0.9f, null).coerceAtLeast(1)
-                if (n < rest.length) rest.lastIndexOf(' ', n).let { if (it > 0) n = it }
-                rows += rest.take(n).trim(); rest = rest.drop(n).trim()
-            }
-        }
+        val rows = words.flatMap { wrap(paint, it, w * prefs.getInt("note_w", 90) / 100f) }
         val x = (w - rows.maxOf { paint.measureText(it) }) * prefs.getInt("note_x", 50) / 100f
         val y = (h - rows.size * paint.textSize * 1.3f) * prefs.getInt("note_y", 10) / 100f
         val wide = rows.maxOf { paint.measureText(it) }
@@ -856,6 +848,21 @@ Coordinates work without internet. Address and online map need internet.""",
         return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     }
 
+    @Volatile private var stampTextShare = 0.6f
+
+    private fun wrap(paint: Paint, text: String, room: Float): List<String> {
+        val rows = mutableListOf<String>()
+        for (part in text.split("\n")) {
+            var rest = part.trim()
+            while (rest.isNotEmpty()) {
+                var n = paint.breakText(rest, true, room, null).coerceAtLeast(1)
+                if (n < rest.length) rest.lastIndexOf(' ', n).let { if (it > 0) n = it }
+                rows += rest.take(n).trim(); rest = rest.drop(n).trim()
+            }
+        }
+        return rows
+    }
+
     // Where the picture sits inside the preview, in pixels
     private fun onScreen(box: RectF, v: android.view.View): RectF {
         val wide = minOf(v.width.toFloat(), v.height * frameShape)
@@ -892,6 +899,15 @@ Coordinates work without internet. Address and online map need internet.""",
             val knob = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF8A00.toInt() }
             val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 2.5f * dp }
             var resizing = false
+            var widening = false
+            var startWidth = 0f
+            var startX = 0f
+            var startLeft = 0f
+            val widthKey = if (note) "note_w" else "stamp_w"
+
+            // The side handle sits on the free edge: the left one when the stamp is in a right corner
+            fun leftSide() = !note && prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0) % 2 == 1
+            fun side(r: RectF) = PointF((if (leftSide()) r.left else r.right).coerceIn(14 * dp, width - 14 * dp), r.centerY())
             var moving = false
             var startDistance = 1f
             var startSize = 0
@@ -904,6 +920,9 @@ Coordinates work without internet. Address and online map need internet.""",
                 postInvalidateDelayed(60)
                 val r = onScreen(box() ?: return, this)
                 c.drawRect(r, line)
+                val sh = side(r)
+                c.drawRoundRect(RectF(sh.x - 7 * dp, sh.y - 18 * dp, sh.x + 7 * dp, sh.y + 18 * dp), 7 * dp, 7 * dp, knob)
+                c.drawLine(sh.x, sh.y - 9 * dp, sh.x, sh.y + 9 * dp, arrow)
                 val h = handle(r)
                 c.drawCircle(h.x, h.y, 16 * dp, knob)
                 val a = 7 * dp
@@ -921,11 +940,26 @@ Coordinates work without internet. Address and online map need internet.""",
                     android.view.MotionEvent.ACTION_DOWN -> {
                         val h = handle(r)
                         resizing = Math.hypot((e.x - h.x).toDouble(), (e.y - h.y).toDouble()) < 36 * dp
-                        moving = !resizing && r.contains(e.x, e.y)
-                        if (!resizing && !moving) { closeEditor(); return true }
+                        val sh = side(r)
+                        val toSide = Math.hypot((e.x - sh.x).toDouble(), (e.y - sh.y).toDouble())
+                        widening = toSide < 32 * dp && toSide < Math.hypot((e.x - h.x).toDouble(), (e.y - h.y).toDouble())
+                        if (widening) resizing = false
+                        moving = !resizing && !widening && r.contains(e.x, e.y)
+                        if (!resizing && !widening && !moving) { closeEditor(); return true }
+                        startWidth = (if (note) box()!!.width() else stampTextShare) * 100
+                        startX = e.x; startLeft = box()!!.left
                         startDistance = distance.coerceAtLeast(1f); startSize = size(); lastX = e.x; lastY = e.y
                     }
-                    android.view.MotionEvent.ACTION_MOVE -> if (resizing) {
+                    android.view.MotionEvent.ACTION_MOVE -> if (widening) {
+                        val wide = minOf(width.toFloat(), height * frameShape)
+                        val delta = (e.x - startX) / wide * 100 * (if (leftSide()) -1 else 1)
+                        val value = (startWidth + delta).toInt().coerceIn(if (note) 15 else 25, 95)
+                        prefs.edit().putInt(widthKey, value).apply()
+                        if (note) box()?.let {
+                            val x = startLeft / (1 - it.width()).coerceAtLeast(0.01f) * 100
+                            prefs.edit().putInt("note_x", x.toInt().coerceIn(0, 100)).apply()
+                        }
+                    } else if (resizing) {
                         val value = if (note) ((20 + startSize) * distance / startDistance - 20).toInt().coerceIn(0, 150)
                             else (startSize * distance / startDistance).toInt().coerceIn(50, 170)
                         prefs.edit().putInt(sizeKey, value).apply()
@@ -1034,11 +1068,7 @@ Coordinates work without internet. Address and online map need internet.""",
         for ((key, title) in listOf("project" to "Project", "notes" to "Notes")) {
             val value = prefs.getString(key, "").orEmpty()
             if (value.isEmpty() || !prefs.getBoolean("notes_on_stamp", true)) continue
-            var row = "$title:"
-            for (word in value.split(Regex("\\s+"))) {
-                if (row.length + word.length > 45) { lines += row; row = word } else row = "$row $word"
-            }
-            lines += row
+            lines += "$title: $value"
         }
         flush("notes")
         if (l == null) lines += "NO GPS FIX" else {
@@ -1053,12 +1083,7 @@ Coordinates work without internet. Address and online map need internet.""",
             }
             val place = address
             if (on(items[9]) && place != null && place.first.distanceTo(l) < 50) {
-                var row = ""
-                for (part in place.second.split(", ")) {
-                    if (row.isNotEmpty() && row.length + part.length > 45) { lines += "$row,"; row = part }
-                    else row = if (row.isEmpty()) part else "$row, $part"
-                }
-                lines += row
+                lines += place.second
             }
             flush("address", "Address")
             if (on(items[4])) lines += coordinates(l)
@@ -1079,10 +1104,17 @@ Coordinates work without internet. Address and online map need internet.""",
         var size = minOf(w, h) / 34f * stampPercent() / 100f
         val mark = logo
         val box = if (mark == null) 0f else minOf(w, h) * listOf(0.10f, 0.16f, 0.24f)[prefs.getInt("logo_size", 1)]
-        paint.textSize = size
-        val room = w - 4 * size - box
-        var widest = lines.maxOf { paint.measureText(it) }
-        if (widest > room) { size *= room / widest; paint.textSize = size; widest = lines.maxOf { paint.measureText(it) } }
+        var rows: List<String>
+        while (true) {
+            paint.textSize = size
+            val room = minOf(w - 4 * size - box, w * prefs.getInt("stamp_w", 80) / 100f).coerceAtLeast(size * 4)
+            rows = lines.flatMap { wrap(paint, it, room) }
+            if (rows.size * size * 1.4f <= h * 0.85f || size < 8f) break
+            size *= 0.9f
+        }
+        lines.clear(); lines.addAll(rows)
+        val widest = lines.maxOf { paint.measureText(it) }
+        stampTextShare = widest / w
         val pad = size * 0.6f
         val height = maxOf(size * (lines.size * 1.4f) + pad * 1.4f, box + pad * 2)
         val boxWidth = widest + pad * 2 + if (mark == null) 0f else box + pad
