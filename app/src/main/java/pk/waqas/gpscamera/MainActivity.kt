@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity(), LocationListener {
     private val drawThread = HandlerThread("stamp").apply { start() }
     private val worker = Executors.newSingleThreadExecutor()
     private var torch = false
+    private var trackId: String? = null
+    private var exportSource: File? = null
     private var tag: String? = null
     @Volatile private var cleanVideo = false
     private val visits by lazy { File(filesDir, "visits.csv") }
@@ -48,7 +50,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         "EMIS code" to "", "Visit type" to "")
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) try {
-            contentResolver.openOutputStream(uri)!!.use { it.write((if (exportVisits) visits else records).readBytes()) }
+            contentResolver.openOutputStream(uri)!!.use { it.write((exportSource ?: if (exportVisits) visits else records).readBytes()) }
             toast("File saved")
             openFile(uri)
         } catch (e: Exception) { toast("Export failed: ${e.message}") }
@@ -142,11 +144,16 @@ class MainActivity : ComponentActivity(), LocationListener {
             icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
             icon(R.drawable.ic_export, t("More", "مزید"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map")
+                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks")
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
                             0 -> exportCsv(false)
+                            6 -> {
+                                val tracks = File(filesDir, "video_tracks.csv")
+                                if (!tracks.exists()) toast("No video tracks yet")
+                                else { exportSource = tracks; export.launch("gps_video_tracks.csv") }
+                            }
                             4 -> visitMenu()
                             5 -> open(android.content.Intent(this@MainActivity, OfflineMapActivity::class.java))
                             3 -> open(android.content.Intent(this@MainActivity, AnnotateActivity::class.java))
@@ -533,6 +540,14 @@ class MainActivity : ComponentActivity(), LocationListener {
         catch (e: android.content.ActivityNotFoundException) { open(intent) }
     }
 
+    // One line per GPS fix while a video is recording
+    private fun track(l: Location) {
+        val id = trackId ?: return
+        val file = File(filesDir, "video_tracks.csv")
+        if (!file.exists()) file.writeText("video_id,time,latitude,longitude,accuracy_m\n")
+        file.appendText(csvRow(listOf(id, Date(), l.latitude, l.longitude, l.accuracy)))
+    }
+
     private fun warnLowStorage() {
         val free = Environment.getExternalStorageDirectory().usableSpace / 1_000_000
         if (free < 300) toast(t("Low storage: $free MB left", "جگہ کم ہے: $free MB"))
@@ -543,14 +558,12 @@ class MainActivity : ComponentActivity(), LocationListener {
         val input = EditText(this).apply { hint = t("Describe the problem", "مسئلہ لکھیں"); minLines = 4; gravity = Gravity.TOP }
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         android.app.AlertDialog.Builder(this).setTitle(t("Send feedback", "رائے بھیجیں")).setView(input)
-            .setPositiveButton(t("Send", "بھیجیں")) { _, _ ->
+            .setPositiveButton(t("Send on WhatsApp", "واٹس ایپ پر بھیجیں")) { _, _ ->
                 val words = input.text.toString().trim()
                 if (words.isEmpty()) return@setPositiveButton toast("Write the problem first")
                 val message = "$words\n\nGPS Camera version $version\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
-                open(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "GPS Camera feedback")
-                    .putExtra(android.content.Intent.EXTRA_TEXT, message), t("Send with", "کس سے بھیجیں")))
+                open(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://wa.me/923047392281?text=" + android.net.Uri.encode(message))))
             }.setNegativeButton(t("Cancel", "منسوخ"), null).show()
     }
 
@@ -1334,6 +1347,7 @@ Coordinates work without internet. Address and online map need internet.""",
 
     private fun exportCsv(visitLog: Boolean) {
         exportVisits = visitLog
+        exportSource = null
         if (!(if (visitLog) visits else records).exists()) return toast("Nothing to export yet")
         export.launch(if (visitLog) "geoproof_visits.csv" else "geoproof_records.csv")
     }
@@ -1476,6 +1490,7 @@ Coordinates work without internet. Address and online map need internet.""",
                     pauseButton.visibility = android.view.View.GONE
                     paused = false
                     recording = null
+                    trackId = null
                     cleanVideo = false
                     videoButton.setImageResource(R.drawable.btn_record)
                     if (!event.hasError()) {
@@ -1489,6 +1504,8 @@ Coordinates work without internet. Address and online map need internet.""",
                 }
             }
             videoButton.setImageResource(R.drawable.btn_stop)
+            trackId = videoId
+            fix?.let { track(it) }
             elapsed = 0; paused = false
             pauseButton.text = t("Pause", "وقفہ")
             pauseButton.visibility = android.view.View.VISIBLE
@@ -1535,6 +1552,7 @@ Coordinates work without internet. Address and online map need internet.""",
         if (old == null || l.provider == LocationManager.GPS_PROVIDER || l.accuracy <= old.accuracy ||
             l.elapsedRealtimeNanos - old.elapsedRealtimeNanos > 10_000_000_000L) fix = l
         fix?.let { lookup(it) }
+        if (fix === l) track(l)
     }
     // Android 10 and older call these, so they must exist
     override fun onProviderEnabled(provider: String) {}
