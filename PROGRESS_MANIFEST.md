@@ -120,3 +120,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (28 Dec): tap the note or stamp on the camera screen to adjust it; drag the note to move it; project and notes clear when the app is closed. Not yet phone tested.
 
 - Built (28 Dec): tap the note or stamp for a selection box with a resize handle; 10 system fonts; colour circles instead of dropdowns. Not yet phone tested.
+
+- Fixed (28 Dec): update check no longer depends on the rate-limited GitHub API; Check for update button under Settings > About.

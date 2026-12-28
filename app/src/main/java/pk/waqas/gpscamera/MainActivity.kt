@@ -533,27 +533,32 @@ class MainActivity : ComponentActivity(), LocationListener {
         catch (e: android.content.ActivityNotFoundException) { open(intent) }
     }
 
-    private fun checkUpdate() {
-        val repo = "mwaqas3341-aeo/Gps-Camera-app"
+    // Reads the newest version from the release page's redirect, which has no hourly API limit
+    private fun checkUpdate(asked: Boolean = false) {
+        val repo = "https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest"
         @Suppress("DEPRECATION") val installed = packageManager.getPackageInfo(packageName, 0).versionCode
         kotlin.concurrent.thread {
-            try {
-                val c = java.net.URL("https://api.github.com/repos/$repo/releases/latest").openConnection()
-                c.connectTimeout = 8000; c.readTimeout = 8000
-                val release = org.json.JSONObject(c.getInputStream().bufferedReader().use { it.readText() })
-                val latest = release.getString("tag_name").removePrefix("v").toInt()
-                if (latest > installed) runOnUiThread {
-                    if (!isFinishing) android.app.AlertDialog.Builder(this)
-                        .setTitle("Update available")
-                        .setMessage(release.optString("body").ifEmpty { "A new version of GPS Camera is ready." })
-                        .setPositiveButton("Update") { _, _ ->
-                            try {
-                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
-                                    "https://github.com/$repo/releases/latest/download/GeoProofPro.apk")))
-                            } catch (e: Exception) { toast("No browser found") }
-                        }.setNegativeButton("Later", null).show()
-                }
-            } catch (_: Exception) { } // offline or no release yet
+            val latest = try {
+                val c = java.net.URL(repo).openConnection() as java.net.HttpURLConnection
+                c.instanceFollowRedirects = false; c.connectTimeout = 8000; c.readTimeout = 8000
+                val target = c.getHeaderField("Location")
+                c.disconnect()
+                target?.substringAfterLast("/tag/v", "")?.toIntOrNull()
+            } catch (e: Exception) { null }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (latest == null) { if (asked) toast("Could not check. Check your internet.") }
+                else if (latest <= installed) { if (asked) toast("You have the newest version ($installed)") }
+                else android.app.AlertDialog.Builder(this)
+                    .setTitle("Update available")
+                    .setMessage("Version $latest is ready. You have version $installed.")
+                    .setPositiveButton("Update") { _, _ ->
+                        try {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("$repo/download/GeoProofPro.apk")))
+                        } catch (e: Exception) { toast("No browser found") }
+                    }.setNegativeButton("Later", null).show()
+            }
         }
     }
 
@@ -1198,6 +1203,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val about = section(t("ABOUT", "ایپ کے بارے میں"))
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         about.caption("GPS Camera, version $version")
+        about.addView(Button(this).apply { text = t("Check for update", "اپ ڈیٹ دیکھیں"); setOnClickListener { checkUpdate(true) } })
         about.addView(Button(this).apply { text = t("User guide", "رہنمائی"); setOnClickListener { guide() } })
         about.caption("Photos, videos and records stay on this phone. Nothing is uploaded automatically.")
 
