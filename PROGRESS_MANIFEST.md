@@ -115,3 +115,6 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 | Ask: notes in the stamp or as text on the picture | Built |
 | Adjust text size, colour and position | Built: sliders with live preview |
 | Full route mapping with automatic stop times | Built: background tracking with notification, stops of 3 min or more, distance, map (online), CSV export |
+
+- Phone test (28 Dec): stamp with logo and note on picture confirmed working.
+- Built (28 Dec): tap the note or stamp on the camera screen to adjust it; drag the note to move it; project and notes clear when the app is closed. Not yet phone tested.

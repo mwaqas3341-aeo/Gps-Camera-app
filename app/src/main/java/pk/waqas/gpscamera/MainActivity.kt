@@ -58,10 +58,13 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (state == null) prefs.edit().remove("project").remove("notes")
+            .remove("notes_on_picture").remove("notes_on_stamp").apply()
         camera = LifecycleCameraController(this)
         val preview = PreviewView(this)
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
         preview.controller = camera
+        preview.setOnTouchListener { v, e -> touchText(v, e) }
         val dp = resources.displayMetrics.density
         fun icon(image: Int, label: String, size: Int, action: (ImageButton) -> Unit): Pair<LinearLayout, ImageButton> {
             val button = ImageButton(this).apply {
@@ -731,12 +734,14 @@ Coordinates work without internet. Address and online map need internet.""",
 
     // Free text placed on the picture at the chosen spot
     private fun drawNote(c: Canvas, w: Float, h: Float) {
+        noteBox = null
         if (!prefs.getBoolean("notes_on_picture", false)) return
         val words = listOf("project", "notes").map { prefs.getString(it, "").orEmpty() }.filter { it.isNotEmpty() }
         if (words.isEmpty()) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.textSize = minOf(w, h) * (20 + prefs.getInt("note_size", 30)) / 1000f
         paint.color = noteColours[prefs.getInt("note_colour", 1)].second
+        if (prefs.getBoolean("note_bold", false)) paint.typeface = Typeface.DEFAULT_BOLD
         paint.setShadowLayer(paint.textSize / 8, 0f, 0f, if (paint.color == Color.BLACK) Color.WHITE else Color.BLACK)
         val rows = mutableListOf<String>()
         for (part in words) {
@@ -749,7 +754,87 @@ Coordinates work without internet. Address and online map need internet.""",
         }
         val x = (w - rows.maxOf { paint.measureText(it) }) * prefs.getInt("note_x", 50) / 100f
         val y = (h - rows.size * paint.textSize * 1.3f) * prefs.getInt("note_y", 10) / 100f
+        val wide = rows.maxOf { paint.measureText(it) }
+        val tall = rows.size * paint.textSize * 1.3f
+        noteBox = RectF(x / w, y / h, (x + wide) / w, (y + tall) / h)
+        frameShape = w / h
+        if (prefs.getBoolean("note_back", false)) {
+            val back = Paint().apply { color = 0x99000000.toInt() }
+            c.drawRect(x - paint.textSize / 3, y, x + wide + paint.textSize / 3, y + tall + paint.textSize / 4, back)
+        }
         rows.forEachIndexed { i, row -> c.drawText(row, x, y + paint.textSize * (1 + i * 1.3f), paint) }
+    }
+
+    @Volatile private var noteBox: RectF? = null
+    @Volatile private var stampBox: RectF? = null
+    @Volatile private var frameShape = 0.75f
+    private var held: RectF? = null
+    private var holdingNote = false
+    private var downX = 0f
+    private var downY = 0f
+    private var dragged = false
+
+    // Tap the note or the stamp on the preview to adjust it; drag the note to move it
+    private fun touchText(v: android.view.View, e: android.view.MotionEvent): Boolean {
+        val wide = minOf(v.width.toFloat(), v.height * frameShape)
+        val tall = wide / frameShape
+        val x = (e.x - (v.width - wide) / 2) / wide
+        val y = (e.y - (v.height - tall) / 2) / tall
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            val note = noteBox?.takeIf { it.contains(x, y) }
+            holdingNote = note != null
+            held = note ?: stampBox?.takeIf { it.contains(x, y) }
+            downX = e.x; downY = e.y; dragged = false
+        }
+        val box = held ?: return false
+        if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > 24) dragged = true
+        if (holdingNote && dragged && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+            val bw = box.width(); val bh = box.height()
+            prefs.edit()
+                .putInt("note_x", (((x - bw / 2) / (1 - bw).coerceAtLeast(0.01f)) * 100).toInt().coerceIn(0, 100))
+                .putInt("note_y", (((y - bh / 2) / (1 - bh).coerceAtLeast(0.01f)) * 100).toInt().coerceIn(0, 100))
+                .apply()
+        }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+            if (!dragged) { if (holdingNote) adjustNote() else adjustStamp() }
+            held = null
+        }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) held = null
+        return true
+    }
+
+    private fun adjustStamp() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 0) }
+        fun choice(label: String, key: String, start: Int, options: List<String>) {
+            box.addView(TextView(this).apply { text = label })
+            box.addView(Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
+                setSelection(prefs.getInt(key, start))
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
+                        prefs.edit().putInt(key, position).apply()
+                    }
+                    override fun onNothingSelected(p: AdapterView<*>?) {}
+                }
+            })
+        }
+        choice("Text size", "size", 1, listOf("Small", "Medium", "Large"))
+        choice("Text colour", "colour", 0, listOf("White", "Yellow", "Orange", "Cyan", "Black"))
+        choice("Position", "corner", 0, listOf("Bottom left", "Bottom right", "Top left", "Top right"))
+        choice("Logo size", "logo_size", 1, listOf("Small", "Medium", "Large"))
+        box.addView(TextView(this).apply { text = "Background darkness" })
+        box.addView(SeekBar(this).apply {
+            max = 100; progress = prefs.getInt("dim", 60)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: SeekBar, v: Int, user: Boolean) { prefs.edit().putInt("dim", v).apply() }
+                override fun onStartTrackingTouch(b: SeekBar) {}
+                override fun onStopTrackingTouch(b: SeekBar) {}
+            })
+        })
+        val dialog = android.app.AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Done", null).create()
+        dialog.window?.apply { setGravity(Gravity.BOTTOM); clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
+        dialog.show()
     }
 
     private fun additionalNotes() {
@@ -789,7 +874,13 @@ Coordinates work without internet. Address and online map need internet.""",
                 })
             })
         }
+        fun tick(label: String, key: String) = box.addView(CheckBox(this).apply {
+            text = label; isChecked = prefs.getBoolean(key, false)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
+        })
         slider("Size", "note_size", 30)
+        tick("Bold", "note_bold")
+        tick("Dark background", "note_back")
         slider("Left to right", "note_x", 50)
         slider("Top to bottom", "note_y", 10)
         box.addView(Spinner(this).apply {
@@ -802,7 +893,8 @@ Coordinates work without internet. Address and online map need internet.""",
                 override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         })
-        val dialog = android.app.AlertDialog.Builder(this).setView(box).setPositiveButton("Done", null).create()
+        val dialog = android.app.AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(box) }).setPositiveButton("Done", null)
+            .setNeutralButton("Edit text") { _, _ -> additionalNotes() }.create()
         dialog.window?.apply { setGravity(Gravity.BOTTOM); clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
         dialog.show()
     }
@@ -891,6 +983,8 @@ Coordinates work without internet. Address and online map need internet.""",
         val corner = prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0)
         val x = if (corner % 2 == 0) pad else w - pad - boxWidth
         val y = if (corner < 2) h - pad - height else pad
+        stampBox = RectF(x / w, y / h, (x + boxWidth) / w, (y + height) / h)
+        frameShape = w / h
         val dim = prefs.getInt("dim", 60)
         if (on(items[8]) && dim > 0) {
             paint.color = Color.argb(dim * 255 / 100, 0, 0, 0)
