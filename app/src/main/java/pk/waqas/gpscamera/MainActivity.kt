@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val detailsCell = icon(R.drawable.ic_visit, t("Additional notes", "اضافی نوٹس"), 46) { additionalNotes() }
         detailsButton = detailsCell.second
         val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip() }
-        val tools = listOf(switchCell, flashCell,
+        val tools = listOf(flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 if (camera.cameraInfo?.hasFlashUnit() != true) {
                     toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         galleryButton = gallery.second
         val capture = bar(gallery, video,
             icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 88) { shoot() },
-            icon(R.drawable.ic_map, t("Open Google Maps", "گوگل میپس کھولیں"), 56) { openMap() })
+            switchCell)
         gpsDot = TextView(this).apply {
             text = "● GPS"; textSize = 13f; gravity = Gravity.CENTER; minHeight = (44 * dp).toInt()
             setOnClickListener {
@@ -258,7 +258,6 @@ class MainActivity : ComponentActivity(), LocationListener {
             panel.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
             if (show) it.setColorFilter(orange) else it.clearColorFilter()
         }
-        val setup = icon(R.drawable.ic_gear, t("Settings", "ترتیبات"), 40) { settings() }
         val top = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(0xFF121212.toInt())
@@ -270,7 +269,28 @@ class MainActivity : ComponentActivity(), LocationListener {
             }, LinearLayout.LayoutParams(0, -2, 1f))
             val help = icon(R.drawable.ic_feedback, t("Feedback", "رائے"), 40) { feedback() }
             addView(help.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2))
-            addView(setup.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2))
+        }
+        val nav = LinearLayout(this).apply {
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.card))
+            fun tab(image: Int, name: String, active: Boolean, action: () -> Unit) {
+                val color = if (active) orange else androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.muted)
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                    minimumHeight = (56 * dp).toInt(); isClickable = true; contentDescription = name
+                    val ripple = android.util.TypedValue()
+                    theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+                    setBackgroundResource(ripple.resourceId)
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageResource(image); imageTintList = android.content.res.ColorStateList.valueOf(color)
+                    }, (24 * dp).toInt(), (24 * dp).toInt())
+                    addView(TextView(this@MainActivity).apply { text = name; textSize = 12f; setTextColor(color) }, -2, -2)
+                    setOnClickListener { action() }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            tab(R.drawable.ic_camera, t("Camera", "کیمرہ"), true) {}
+            tab(R.drawable.ic_gallery, t("Gallery", "گیلری"), false) { openGallery() }
+            tab(R.drawable.ic_map, t("Map", "نقشہ"), false) { openMap() }
+            tab(R.drawable.ic_gear, t("Settings", "ترتیبات"), false) { settings() }
         }
         window.decorView.layoutDirection =
             if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
@@ -284,6 +304,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             previewArea = view
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(capture)
+            addView(nav)
         })
         bigCount = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 200f; setTextColor(Color.WHITE)
@@ -869,16 +890,16 @@ Coordinates work without internet. Address and online map need internet.""",
                 orientation = LinearLayout.VERTICAL
                 setPadding(px(14), px(6), px(14), px(6))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xFF1E1E1E.toInt()); cornerRadius = 12 * dp
+                    setColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.card)); cornerRadius = 12 * dp
                 }
                 page.addView(this)
             }
         }
         fun LinearLayout.caption(label: String) = addView(TextView(this@MainActivity).apply {
-            text = label; setTextColor(Color.LTGRAY); textSize = 12f; setPadding(px(4), px(8), 0, 0)
+            text = label; setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.muted)); textSize = 12f; setPadding(px(4), px(8), 0, 0)
         })
         fun LinearLayout.toggle(label: String, value: Boolean) = Switch(this@MainActivity).apply {
-            text = label; isChecked = value; textSize = 15f; setTextColor(Color.WHITE)
+            text = label; isChecked = value; textSize = 15f; setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink))
             minHeight = px(48); this@toggle.addView(this, -1, -2)
         }
         fun LinearLayout.choice(label: String, options: List<String>, selected: Int): Spinner {
@@ -985,10 +1006,10 @@ Coordinates work without internet. Address and online map need internet.""",
         }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFF1E1E1E.toInt())
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.card))
             addView(barButton(t("Cancel", "منسوخ")) { dialog.dismiss() })
             addView(TextView(this@MainActivity).apply {
-                text = t("Settings", "ترتیبات"); setTextColor(Color.WHITE); textSize = 19f; gravity = Gravity.CENTER
+                text = t("Settings", "ترتیبات"); setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink)); textSize = 19f; gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(barButton(t("Save", "محفوظ")) {
                 prefs.edit().apply {
@@ -1028,7 +1049,7 @@ Coordinates work without internet. Address and online map need internet.""",
         dialog.setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            setBackgroundColor(0xFF121212.toInt())
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.page))
             layoutDirection = if (urdu) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
             addView(header)
             addView(ScrollView(this@MainActivity).apply { addView(page) }, LinearLayout.LayoutParams(-1, 0, 1f))

@@ -155,8 +155,8 @@ Decisions: enhance, no rebuild; minimum Android 5.0; no Rive (size); Lucide icon
 | Step | Work | Status |
 |---|---|---|
 | 1 | Fix false states and saving | Tested on phone (v49); Android 5-9 untested, no device |
-| 2 | Split MainActivity into camera, video, GPS, stamp | Written; see Actions for build, not yet phone tested |
-| 3 | Light/dark themes, Lucide icons, bottom bar | Todo |
+| 2 | Split MainActivity into camera, video, GPS, stamp | Built (v50), not yet phone tested |
+| 3 | Light/dark themes, Lucide icons, bottom bar | Written (dark camera screen; other screens follow phone theme); not yet phone tested |
 | 4 | State-based animations with off switch | Todo |
 | 5 | GitHub Actions build and phone tests, incl. Android 5 | Todo |
 

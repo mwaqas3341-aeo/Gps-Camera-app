@@ -30,12 +30,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".GalleryActivity" android:exported="false"/>
+        <activity android:name=".GalleryActivity" android:theme="@style/App.Dark" android:exported="false"/>
         <activity android:name=".MapActivity" android:exported="false"/>
         <activity android:name=".OfflineMapActivity" android:exported="false"/>
         <activity android:name=".VisitsActivity" android:exported="false"/>
         <activity android:name=".ReportActivity" android:exported="false"/>
-        <activity android:name=".AnnotateActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name=".AnnotateActivity" android:theme="@style/App.Dark" android:exported="false" android:screenOrientation="portrait"/>
         <activity android:name=".RouteActivity" android:exported="false"/>
         <service android:name=".RouteService" android:exported="false" android:foregroundServiceType="location"/>
     </application>
