@@ -533,6 +533,11 @@ class MainActivity : ComponentActivity(), LocationListener {
         catch (e: android.content.ActivityNotFoundException) { open(intent) }
     }
 
+    private fun warnLowStorage() {
+        val free = Environment.getExternalStorageDirectory().usableSpace / 1_000_000
+        if (free < 300) toast(t("Low storage: $free MB left", "جگہ کم ہے: $free MB"))
+    }
+
     // The user picks how to send it (WhatsApp, email and so on); nothing is sent on its own
     private fun feedback() {
         val input = EditText(this).apply { hint = t("Describe the problem", "مسئلہ لکھیں"); minLines = 4; gravity = Gravity.TOP }
@@ -1193,6 +1198,7 @@ Coordinates work without internet. Address and online map need internet.""",
         }
 
         val media = section(t("PHOTO AND VIDEO", "تصویر اور ویڈیو"))
+        val soundBox = media.toggle(t("Shutter sound", "کیمرے کی آواز"), prefs.getBoolean("sound", true))
         val keepBox = media.toggle(t("Also save original photo", "اصل تصویر بھی محفوظ کریں"),
             prefs.getBoolean("keep_original", true))
         media.addView(Button(this).apply {
@@ -1249,6 +1255,7 @@ Coordinates work without internet. Address and online map need internet.""",
                     putInt("stamp_rgb", pickedColour)
                     putBoolean("urdu", urduBox.isChecked)
                     putBoolean("keep_original", keepBox.isChecked)
+                    putBoolean("sound", soundBox.isChecked)
                     putBoolean("stamp_video", videoBox.isChecked)
                     putInt("quality", qualityBox.selectedItemPosition)
                     putBoolean("captions", captionBox.isChecked)
@@ -1354,6 +1361,9 @@ Coordinates work without internet. Address and online map need internet.""",
         val visit = activeVisit()
         val mark = tag
         tag = null
+        warnLowStorage()
+        if (prefs.getBoolean("sound", true)) android.media.MediaActionSound().play(android.media.MediaActionSound.SHUTTER_CLICK)
+        window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 try { save(image, l, at, visit, mark) }
@@ -1421,6 +1431,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val startFix = fix?.let { Location(it) }
         val videoId = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(started)
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, "${videoId}_video${suffix()}.mp4")
+        warnLowStorage()
         val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(v).build()
         val visit = activeVisit()

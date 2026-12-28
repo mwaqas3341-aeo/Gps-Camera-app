@@ -124,3 +124,17 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Fixed (28 Dec): update check no longer depends on the rate-limited GitHub API; Check for update button under Settings > About.
 
 - Built (28 Dec): Send feedback under Settings > About (message with app version and phone model, sent through an app the user picks). A fixed developer address is not set yet. Not yet phone tested.
+- Built (28 Dec): shutter sound (switch in Settings), vibration on capture, low-storage warning.
+
+## Phase 6: phone test checklist (mark each when confirmed)
+- [ ] Update prompt and Check for update
+- [ ] Photo with stamp, note and logo; original kept
+- [ ] Video with stamp; pause and resume
+- [ ] Gallery button opens the chosen app, with thumbnail
+- [ ] Tap, drag and resize text; fonts and colours
+- [ ] Route with a stop of 3 minutes or more, screen off
+- [ ] PDF, KMZ and CSV export
+- [ ] Drawing on a photo
+- [ ] Offline map download and use in airplane mode
+- [ ] PIN lock, Urdu, Send feedback
+- [ ] Android 5 to 7 phone; 32-bit phone
