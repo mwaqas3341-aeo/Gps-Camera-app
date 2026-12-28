@@ -154,7 +154,7 @@ Decisions: enhance, no rebuild; minimum Android 5.0; no Rive (size); Lucide icon
 
 | Step | Work | Status |
 |---|---|---|
-| 1 | Fix false states and saving | Written, not yet built or phone tested |
+| 1 | Fix false states and saving | Built (v49), not yet phone tested |
 | 2 | Split MainActivity into camera, video, GPS, stamp | Todo |
 | 3 | Light/dark themes, Lucide icons, bottom bar | Todo |
 | 4 | State-based animations with off switch | Todo |
