@@ -122,3 +122,5 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (28 Dec): tap the note or stamp for a selection box with a resize handle; 10 system fonts; colour circles instead of dropdowns. Not yet phone tested.
 
 - Fixed (28 Dec): update check no longer depends on the rate-limited GitHub API; Check for update button under Settings > About.
+
+- Built (28 Dec): Send feedback under Settings > About (message with app version and phone model, sent through an app the user picks). A fixed developer address is not set yet. Not yet phone tested.

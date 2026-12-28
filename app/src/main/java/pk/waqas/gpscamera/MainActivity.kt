@@ -533,6 +533,22 @@ class MainActivity : ComponentActivity(), LocationListener {
         catch (e: android.content.ActivityNotFoundException) { open(intent) }
     }
 
+    // The user picks how to send it (WhatsApp, email and so on); nothing is sent on its own
+    private fun feedback() {
+        val input = EditText(this).apply { hint = t("Describe the problem", "مسئلہ لکھیں"); minLines = 4; gravity = Gravity.TOP }
+        @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
+        android.app.AlertDialog.Builder(this).setTitle(t("Send feedback", "رائے بھیجیں")).setView(input)
+            .setPositiveButton(t("Send", "بھیجیں")) { _, _ ->
+                val words = input.text.toString().trim()
+                if (words.isEmpty()) return@setPositiveButton toast("Write the problem first")
+                val message = "$words\n\nGPS Camera version $version\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+                open(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "GPS Camera feedback")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, message), t("Send with", "کس سے بھیجیں")))
+            }.setNegativeButton(t("Cancel", "منسوخ"), null).show()
+    }
+
     // Reads the newest version from the release page's redirect, which has no hourly API limit
     private fun checkUpdate(asked: Boolean = false) {
         val repo = "https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest"
@@ -1203,6 +1219,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val about = section(t("ABOUT", "ایپ کے بارے میں"))
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         about.caption("GPS Camera, version $version")
+        about.addView(Button(this).apply { text = t("Send feedback", "رائے بھیجیں"); setOnClickListener { feedback() } })
         about.addView(Button(this).apply { text = t("Check for update", "اپ ڈیٹ دیکھیں"); setOnClickListener { checkUpdate(true) } })
         about.addView(Button(this).apply { text = t("User guide", "رہنمائی"); setOnClickListener { guide() } })
         about.caption("Photos, videos and records stay on this phone. Nothing is uploaded automatically.")
