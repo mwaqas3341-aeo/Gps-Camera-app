@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 }
             }.show()
         }
-        val detailsCell = icon(R.drawable.ic_info, t("Details", "تفصیل"), 46) { details() }
+        val detailsCell = icon(R.drawable.ic_visit, t("Additional notes", "اضافی نوٹس"), 46) { additionalNotes() }
         detailsButton = detailsCell.second
         val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip() }
         val tools = listOf(switchCell, flashCell,
@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 if (show) it.setColorFilter(orange) else it.clearColorFilter()
             },
             detailsCell,
+            icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
             icon(R.drawable.ic_export, t("More", "مزید"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
                     listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map")
@@ -224,14 +225,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         val capture = bar(gallery, video,
             icon(R.drawable.btn_shutter, t("Photo", "تصویر"), 88) { shoot() },
             icon(R.drawable.ic_map, t("Open Google Maps", "گوگل میپس کھولیں"), 56) { openMap() })
-        fun caption() = prefs.getString("project", "").orEmpty().ifEmpty { t("Add project name", "منصوبے کا نام") }
-        val project = TextView(this).apply {
-            text = caption(); setTextColor(Color.WHITE); textSize = 14f; maxLines = 1; gravity = Gravity.CENTER
-            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF2A2A2A.toInt()); cornerRadius = 22 * dp }
-            setOnClickListener { quickNotes { text = caption() } }
+        gpsDot = TextView(this).apply {
+            text = "● GPS"; textSize = 13f; gravity = Gravity.CENTER; minHeight = (44 * dp).toInt()
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("GPS").setMessage(liveText())
+                    .setPositiveButton("OK", null).show()
+            }
         }
-        gpsDot = TextView(this).apply { text = "● GPS"; textSize = 11f; gravity = Gravity.CENTER }
         val options = icon(R.drawable.ic_settings, t("Options", "اختیارات"), 40) {
             val show = panel.visibility != android.view.View.VISIBLE
             panel.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
@@ -245,7 +245,6 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(options.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(project, -1, -2)
                 addView(gpsDot, -1, -2)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(setup.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2))
@@ -296,20 +295,6 @@ class MainActivity : ComponentActivity(), LocationListener {
         ).joinToString("\n")
     }
 
-    private fun quickNotes(done: () -> Unit) {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
-        fun input(key: String, hintText: String) = EditText(this).apply {
-            hint = hintText; setText(prefs.getString(key, "")); box.addView(this)
-        }
-        val project = input("project", "Project name")
-        val notes = input("notes", "Notes")
-        android.app.AlertDialog.Builder(this).setTitle("Project and notes").setView(box)
-            .setPositiveButton("Save") { _, _ ->
-                prefs.edit().putString("project", project.text.toString().trim())
-                    .putString("notes", notes.text.toString().trim()).apply()
-                done()
-            }.setNegativeButton("Cancel", null).show()
-    }
 
     @Volatile private var heading: Float? = null
     private val compass = object : android.hardware.SensorEventListener {
@@ -373,48 +358,6 @@ class MainActivity : ComponentActivity(), LocationListener {
         .map { it.second.orEmpty().replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(30) }
         .filter { it.isNotEmpty() }.joinToString("") { "-$it" }
 
-    private fun details() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 16) }
-        val live = TextView(this).apply { textSize = 15f; box.addView(this) }
-        fun input(hintText: String, value: String) = EditText(this).apply {
-            hint = hintText; setText(value); setSingleLine(); box.addView(this)
-        }
-        box.addView(TextView(this).apply {
-            text = t("Your details (all optional)", "آپ کی تفصیل (اختیاری)"); setTextColor(orange); setPadding(0, 32, 0, 0)
-        })
-        val deptInput = input("Department", prefs.getString("dept", "").orEmpty())
-        val orgInput = input("Organisation or company", org())
-        val hints = listOf("Your name", "Role or job title", "Area (e.g. Markaz)", "City or town", "District",
-            "Site or project (e.g. school)", "Reference number (e.g. EMIS)", "Category")
-        val inputs = fields.indices.map { input(hints[it], detail(it)) }
-        fun show(key: String, label: String) = CheckBox(this).apply {
-            text = label; isChecked = prefs.getBoolean(key, true); box.addView(this)
-        }
-        val projectInput = input("Project name", prefs.getString("project", "").orEmpty())
-        val projectShow = show("show_project", "Show project name on stamp")
-        val notesInput = input("Notes", prefs.getString("notes", "").orEmpty())
-        val notesShow = show("show_notes", "Show notes on stamp")
-        val tick = object : Runnable {
-            override fun run() { live.text = liveText(); live.postDelayed(this, 1000) }
-        }
-        live.text = liveText()
-        val dialog = android.app.AlertDialog.Builder(this).setTitle(t("Details", "تفصیل"))
-            .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(t("Save", "محفوظ کریں")) { _, _ ->
-                prefs.edit().apply {
-                    putString("org", orgInput.text.toString().trim())
-                    putString("dept", deptInput.text.toString().trim())
-                    fields.forEachIndexed { i, f -> putString(f.first, inputs[i].text.toString().trim()) }
-                    putString("project", projectInput.text.toString().trim())
-                    putBoolean("show_project", projectShow.isChecked)
-                    putString("notes", notesInput.text.toString().trim())
-                    putBoolean("show_notes", notesShow.isChecked)
-                }.apply()
-            }.setNegativeButton(t("Close", "بند کریں"), null).create()
-        dialog.setOnDismissListener { live.removeCallbacks(tick) }
-        dialog.show()
-        live.postDelayed(tick, 1000)
-    }
     @Volatile private var logo: Bitmap? = null
     private lateinit var pauseButton: Button
     private var paused = false
@@ -477,7 +420,6 @@ class MainActivity : ComponentActivity(), LocationListener {
                 !l.hasAccuracy() || l.accuracy > 30 -> t("Poor Accuracy", "کم درستگی") to orange
                 else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
             }
-            detailsButton.setColorFilter(color)
             gpsDot.setTextColor(color)
             status.visibility = if (recording == null) android.view.View.GONE else android.view.View.VISIBLE
             status.setTextColor(Color.RED)
@@ -774,19 +716,99 @@ Coordinates work without internet. Address and online map need internet.""",
         }
         val name = input("Your name", detail(0))
         val company = input("Organisation or company", org())
-        val project = input("Project name", prefs.getString("project", "").orEmpty())
         box.addView(Button(this).apply { text = "Add logo"; setOnClickListener { pickLogo.launch("image/*") } })
         android.app.AlertDialog.Builder(this).setTitle("Set up GPS Camera (all optional)")
             .setView(ScrollView(this).apply { addView(box) }).setCancelable(false)
             .setPositiveButton("Start") { _, _ ->
                 prefs.edit().putBoolean("setup_done", true).putString(fields[0].first, name.text.toString().trim())
-                    .putString("org", company.text.toString().trim())
-                    .putString("project", project.text.toString().trim()).apply()
+                    .putString("org", company.text.toString().trim()).apply()
                 recreate()
             }.show()
     }
 
+    private val noteColours = listOf("White" to Color.WHITE, "Yellow" to Color.YELLOW, "Orange" to 0xFFFF8A00.toInt(),
+        "Red" to Color.RED, "Green" to Color.GREEN, "Black" to Color.BLACK)
+
+    // Free text placed on the picture at the chosen spot
+    private fun drawNote(c: Canvas, w: Float, h: Float) {
+        if (!prefs.getBoolean("notes_on_picture", false)) return
+        val words = listOf("project", "notes").map { prefs.getString(it, "").orEmpty() }.filter { it.isNotEmpty() }
+        if (words.isEmpty()) return
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.textSize = minOf(w, h) * (20 + prefs.getInt("note_size", 30)) / 1000f
+        paint.color = noteColours[prefs.getInt("note_colour", 1)].second
+        paint.setShadowLayer(paint.textSize / 8, 0f, 0f, if (paint.color == Color.BLACK) Color.WHITE else Color.BLACK)
+        val rows = mutableListOf<String>()
+        for (part in words) {
+            var rest = part
+            while (rest.isNotEmpty()) {
+                var n = paint.breakText(rest, true, w * 0.9f, null).coerceAtLeast(1)
+                if (n < rest.length) rest.lastIndexOf(' ', n).let { if (it > 0) n = it }
+                rows += rest.take(n).trim(); rest = rest.drop(n).trim()
+            }
+        }
+        val x = (w - rows.maxOf { paint.measureText(it) }) * prefs.getInt("note_x", 50) / 100f
+        val y = (h - rows.size * paint.textSize * 1.3f) * prefs.getInt("note_y", 10) / 100f
+        rows.forEachIndexed { i, row -> c.drawText(row, x, y + paint.textSize * (1 + i * 1.3f), paint) }
+    }
+
+    private fun additionalNotes() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
+        fun input(key: String, hintText: String) = EditText(this).apply {
+            hint = hintText; setText(prefs.getString(key, "")); box.addView(this)
+        }
+        val project = input("project", "Project details")
+        val notes = input("notes", "Notes")
+        fun store(a: String, b: String) = prefs.edit().putString("project", a).putString("notes", b).apply()
+        android.app.AlertDialog.Builder(this).setTitle("Additional notes").setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                val a = project.text.toString().trim(); val b = notes.text.toString().trim()
+                store(a, b)
+                if (a.isNotEmpty() || b.isNotEmpty()) android.app.AlertDialog.Builder(this)
+                    .setTitle("Where should it appear?")
+                    .setItems(arrayOf("In the stamp", "As text on the picture")) { _, i ->
+                        prefs.edit().putBoolean("notes_on_stamp", i == 0).putBoolean("notes_on_picture", i == 1).apply()
+                        if (i == 1) adjustNote()
+                    }.show()
+            }
+            .setNeutralButton("Clear") { _, _ -> store("", "") }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    // Changes show on the live preview while the sliders move
+    private fun adjustNote() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 8, 32, 0) }
+        fun slider(label: String, key: String, start: Int) {
+            box.addView(TextView(this).apply { text = label })
+            box.addView(SeekBar(this).apply {
+                max = 100; progress = prefs.getInt(key, start)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(b: SeekBar, v: Int, user: Boolean) { prefs.edit().putInt(key, v).apply() }
+                    override fun onStartTrackingTouch(b: SeekBar) {}
+                    override fun onStopTrackingTouch(b: SeekBar) {}
+                })
+            })
+        }
+        slider("Size", "note_size", 30)
+        slider("Left to right", "note_x", 50)
+        slider("Top to bottom", "note_y", 10)
+        box.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, noteColours.map { it.first })
+            setSelection(prefs.getInt("note_colour", 1))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
+                    prefs.edit().putInt("note_colour", position).apply()
+                }
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
+        })
+        val dialog = android.app.AlertDialog.Builder(this).setView(box).setPositiveButton("Done", null).create()
+        dialog.window?.apply { setGravity(Gravity.BOTTOM); clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
+        dialog.show()
+    }
+
     private fun stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date()) {
+        drawNote(c, w, h)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val lines = mutableListOf<String>()
         val groups = mutableMapOf<String, List<String>>()
@@ -813,7 +835,7 @@ Coordinates work without internet. Address and online map need internet.""",
         flush("category", "Category")
         for ((key, title) in listOf("project" to "Project", "notes" to "Notes")) {
             val value = prefs.getString(key, "").orEmpty()
-            if (value.isEmpty() || !prefs.getBoolean("show_$key", true)) continue
+            if (value.isEmpty() || !prefs.getBoolean("notes_on_stamp", true)) continue
             var row = "$title:"
             for (word in value.split(Regex("\\s+"))) {
                 if (row.length + word.length > 45) { lines += row; row = word } else row = "$row $word"
@@ -931,11 +953,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val deptInput = person.input("Department", prefs.getString("dept", "").orEmpty())
         val orgInput = person.input("Organisation or company", org())
 
-        val job = section(t("PROJECT AND NOTES", "منصوبہ اور نوٹس"))
-        val projectInput = job.input("Project name", prefs.getString("project", "").orEmpty())
-        val projectShow = job.toggle("Show project name on stamp", prefs.getBoolean("show_project", true))
-        val notesInput = job.input("Notes", prefs.getString("notes", "").orEmpty())
-        val notesShow = job.toggle("Show notes on stamp", prefs.getBoolean("show_notes", true))
+        val job = section(t("FORMAT AND FILE NAME", "فارمیٹ اور فائل کا نام"))
 
         val formatBox = job.choice(t("Coordinate format", "کوآرڈینیٹ کی شکل"),
             listOf("31.183992, 71.215608", "31.183992°N 71.215608°E", "Degrees, minutes, seconds", "UTM"),
@@ -1043,10 +1061,6 @@ Coordinates work without internet. Address and online map need internet.""",
                     putBoolean("name_project", nameProject.isChecked)
                     putBoolean("name_ref", nameRef.isChecked)
                     putBoolean("name_notes", nameNotes.isChecked)
-                    putString("project", projectInput.text.toString().trim())
-                    putBoolean("show_project", projectShow.isChecked)
-                    putString("notes", notesInput.text.toString().trim())
-                    putBoolean("show_notes", notesShow.isChecked)
                     putInt("template", template.selectedItemPosition)
                 }.apply()
                 dialog.dismiss()

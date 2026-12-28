@@ -106,3 +106,12 @@ See `SPEC.md`. Phase 1 (analysis) done; phase 2 built, awaiting phone test.
 - Built (27 Dec): stamp line order, captions on/off, stamped photo quality, 4:3 or 16:9, best or fast capture, first-start setup. Orientation lock not added (screen stays portrait). Not yet phone tested.
 
 - Built (27 Dec): optional app PIN (locks after one minute away) and in-app user guide in English and Urdu; not yet phone tested. Remaining: visit routes, database, orientation lock, full Urdu, testing on Android 5 to 16.
+
+## Additional requirements (28 Dec 2026), not yet phone tested
+| Requirement | Status |
+|---|---|
+| Project name and notes not permanently on the camera screen | Built: bar removed; in Options |
+| "Details" replaced by "Additional notes" | Built (personal details stay in Settings; live GPS by tapping the GPS dot) |
+| Ask: notes in the stamp or as text on the picture | Built |
+| Adjust text size, colour and position | Built: sliders with live preview |
+| Full route mapping with automatic stop times | Built: background tracking with notification, stops of 3 min or more, distance, map (online), CSV export |
