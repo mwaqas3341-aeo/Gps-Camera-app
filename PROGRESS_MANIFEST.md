@@ -18,8 +18,8 @@ Built = released, not fully phone tested. This table replaces the older module t
 | Camera | Capture, switch, flash, torch, timer, portrait lock, grid, zoom, exposure, level, burst, photo quality and shape | None listed |
 | Video | 480p-1080p, audio, stamp, pause, GPS track | Stamped and plain copy from one recording |
 | Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Template preview, default logo |
-| Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database, location filter |
-| Map | Online and offline map with pins | Video pins |
+| Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database |
+| Map | Online and offline map with pins | None listed |
 | Export | CSV, PDF, KMZ, ZIP backup with JSON | None listed |
 | Security | PIN, fingerprint (Android 9+), photo and video hashes, audit log | None listed |
 | Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, splash, shutter blades, other animations |
@@ -165,7 +165,7 @@ Step 1 phone checks:
 ## Still not built (29 Dec 2026)
 - Stamped and plain copy from one video recording
 - Template preview, default logo, splash screen
-- Database, location filter, video pins
+- Database
 - Full Urdu, remaining animations
 - Compatibility, testing and licence reports
 
@@ -176,4 +176,7 @@ Camera screen layout (29 Dec): Flash (Off/On/Auto menu) and Torch sit on the pre
 ## Completed (29 Dec 2026, latest)
 - [x] Restore from ZIP backup (More > Files > Restore backup): records and logs, keeps a .bak copy
 - [x] Fingerprint unlock on the PIN screen, Android 9 and newer
+Both built, not yet phone tested.
+- [x] Blue pins for videos on the offline map (start point of each video)
+- [x] "Photos taken near me (500 m)" filter in the in-app gallery
 Both built, not yet phone tested.

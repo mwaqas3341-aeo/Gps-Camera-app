@@ -109,7 +109,7 @@ class OfflineMapActivity : ComponentActivity() {
                 .setPositiveButton("Delete") { _, _ -> remove(); render() }
                 .setNegativeButton("Cancel", null).show()
         }
-        text("Tap a pin for details. © OpenStreetMap contributors")
+        text("Tap a pin for details. Orange: photos, blue: videos. © OpenStreetMap contributors")
         try {
             val view = MapView(this)
             val size = view.model.displayModel.tileSize
@@ -133,6 +133,22 @@ class OfflineMapActivity : ComponentActivity() {
                         AlertDialog.Builder(this@OfflineMapActivity).setTitle(s.id)
                             .setMessage("${s.school}\n${s.lat}, ${s.lon}\nAccuracy ${s.accuracy} m")
                             .setPositiveButton("OK", null).show()
+                        return true
+                    }
+                })
+            }
+            // One blue pin where each recorded video started
+            val blue = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; setColor(0xFF1E88E5.toInt()); setStroke(4, -1); setSize(40, 40)
+            }
+            Records.csv(File(filesDir, "video_tracks.csv")).drop(1).distinctBy { it.firstOrNull() }.forEach { row ->
+                val lat = row.getOrNull(2)?.toDoubleOrNull() ?: return@forEach
+                val lon = row.getOrNull(3)?.toDoubleOrNull() ?: return@forEach
+                view.layerManager.layers.add(object : Marker(LatLong(lat, lon), AndroidGraphicFactory.convertToBitmap(blue), 0, 0) {
+                    override fun onTap(tapLatLong: LatLong, layerXY: Point, tapXY: Point): Boolean {
+                        if (!contains(layerXY, tapXY)) return false
+                        AlertDialog.Builder(this@OfflineMapActivity).setTitle("Video")
+                            .setMessage("${row[1]}\n$lat, $lon").setPositiveButton("OK", null).show()
                         return true
                     }
                 })

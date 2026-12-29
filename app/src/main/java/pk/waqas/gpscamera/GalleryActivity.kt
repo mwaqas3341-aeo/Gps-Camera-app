@@ -34,7 +34,7 @@ class GalleryActivity : ComponentActivity() {
         super.onCreate(state)
         val spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@GalleryActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Stamped photos and videos", "Photos", "Videos", "Original photos", "Favourites"))
+                listOf("Stamped photos and videos", "Photos", "Videos", "Original photos", "Favourites", "Photos taken near me (500 m)"))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, position: Int, id: Long) {
                     filter = position; show()
@@ -110,7 +110,15 @@ class GalleryActivity : ComponentActivity() {
         show()
     }
 
+    // Last position the phone already knows; no new GPS request
+    private fun here(): android.location.Location? = try {
+        val lm = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
+        lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
+    } catch (e: SecurityException) { null }
+
     private fun show() {
+        val me = if (filter == 5) here() else null
+        if (filter == 5 && me == null) toast("Current location not known yet. Open the camera first.")
         shown = all.filter {
             val original = it.name.contains("_original")
             val info = shot(it)
@@ -120,6 +128,13 @@ class GalleryActivity : ComponentActivity() {
                 2 -> it.video
                 3 -> original
                 4 -> it.name in favourites
+                5 -> {
+                    val lat = info?.lat; val lon = info?.lon
+                    val distance = FloatArray(1)
+                    if (me != null && lat != null && lon != null)
+                        android.location.Location.distanceBetween(me.latitude, me.longitude, lat, lon, distance)
+                    me != null && lat != null && lon != null && !original && distance[0] <= 500
+                }
                 else -> !original
             }
         }
