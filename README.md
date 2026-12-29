@@ -1,23 +1,55 @@
 # GPS Camera
-GPS-stamped photos and videos for Android 5.0 and newer.
+Photos and videos stamped with location, date and time. For Android 5.0 and newer. No login.
 
 ## Install
-Download the [latest APK](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest/download/GPSCamera.apk), open it and allow installing from this source. Allow camera, location and microphone.
+Download [GPSCamera.apk](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest/download/GPSCamera.apk), open it and allow installing from this source. Allow camera, location and microphone.
 
-## Update
-The app shows **Update available**, or use Settings > About > Check for update. Install over the old app. Do not uninstall, or records and settings are lost.
+**Update:** the app shows **Update available**, or use Settings > About > Check for update. Install over the old app. Do not uninstall, or records and settings are lost.
 
-## Use
-- Photo and Video buttons capture with the stamp.
-- Tap the note or stamp on screen to change font, colour, size and width.
-- Options: flash, torch, timer, grid, additional notes, route, export.
-- Settings: your details, watermark, photo and video options.
+## Features
+**Camera**
+- Photo and video with front or back camera, pinch zoom
+- Flash (Off, On, Auto) and torch on the camera screen
+- Long press to change exposure by dragging
+- Under Options: timer, grid, exposure, level. Under More: Burst 5, additional notes, route mapping, files
+- Optional review after a photo (Keep, or Delete and retake)
 
-## Problems
-Settings > About > Send feedback opens a public form on GitHub (free account needed).
+**Stamp**
+- Coordinates, accuracy, address, date and time, your own details and notes
+- Templates with preview; font, colour, size, width and position
+- Default logo or your own (square PNG, 512 × 512, transparent)
+- Logo inside the stamp (left or right), in any corner, or off
+- Weak, old or mock location warnings
+
+**Route mapping**
+- Start, Stop, place name and saved routes; records with the screen off
+- Route map, stops and CSV export
+
+**Gallery, maps and records**
+- Phone gallery or in-app gallery with search, favourites and nearby photos
+- Drawing on photos, visits
+- Google Maps, and an offline map of Pakistan with photo and video pins
+- Export to CSV, PDF and KMZ
+- ZIP backup (records, logs, settings; not photos) and restore of records and logs
+
+**Security**
+- PIN, with fingerprint on Android 9 and newer
+- SHA-256 fingerprints of photos and videos, audit log
+
+**Look**
+- English and Urdu (Noto Nastaliq), light and dark screens, animations with an off switch
+
+## Where files are saved
+Photos: `Pictures/GPS Camera`. Videos: `Movies/GPS Camera`.
+
+## Report an issue
+Use **Report an issue** in the app. No account is needed. Reports are public and appear in [FEEDBACK.md](FEEDBACK.md), so do not include personal details.
 
 ## Limits
-A watermark is not proof that a photo is genuine. Offline map covers Pakistan only.
+- A stamp or hash is not proof that a photo is genuine.
+- The offline map covers Pakistan only. Route map tiles need internet.
+- Exported reports are in English.
 
-## Feedback
-Public list: https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues (posting needs a free GitHub account).
+## For developers
+Kotlin, CameraX, Mapsforge. Each push to `main` builds a signed release through GitHub Actions.
+[Progress](PROGRESS_MANIFEST.md) · [Testing](TESTING.md) · [Compatibility](COMPATIBILITY.md) · [Licences](LICENSES.md)

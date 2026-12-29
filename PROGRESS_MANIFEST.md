@@ -202,3 +202,8 @@ Urdu for gallery, maps and reports is left until the end, as requested.
 - Not planned for now: database, plain video copy. Reports stay in English.
 - Open: Android 5-9 testing
 - [x] "Route" renamed "Route mapping"; opens a popup (Start, Stop, Add place name, Saved routes) on the camera screen. Built, not yet phone tested.
+- [x] Emulator check: the latest APK installs, opens and keeps running on Android 5.0 (API 21) and 9 (API 28)
+- [x] Full README.md
+- [x] Documentation skill added (.claude/skills/gps-camera-docs)
+
+Rule: every change updates this manifest and README.md in the same commit.

@@ -14,4 +14,4 @@ Minimum Android 5.0 (API 21), target API 36.
 - The build succeeds in GitHub Actions.
 - Recording, flash/torch, repeat taps and location-off were checked on one phone (v49).
 - Later features are not yet phone tested.
-- Android 5-9 has not been tested on any device.
+- Android 5.0 and 9 emulators: the app installs and opens. Camera, GPS and saving on real Android 5-9 phones are untested.
