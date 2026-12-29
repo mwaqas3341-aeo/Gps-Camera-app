@@ -526,14 +526,6 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (free < 300) toast(t("Low storage: $free MB left", "جگہ کم ہے: $free MB"))
     }
 
-    // Opens the feedback form on GitHub with the version and phone already filled in
-    internal fun feedback() {
-        @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
-        open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
-            "https://mwaqas3341-aeo.github.io/Gps-Camera-app/feedback.html?version=$version&phone=" +
-                android.net.Uri.encode("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"))))
-    }
-
     // Reads the newest version from the release page's redirect, which has no hourly API limit
     internal fun checkUpdate(asked: Boolean = false) {
         val repo = "https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest"

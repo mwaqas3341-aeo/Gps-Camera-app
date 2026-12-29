@@ -158,3 +158,4 @@ Step 1 phone checks:
 - Added (29 Dec): exposure control and level line under Options; not yet phone tested.
 - Added (29 Dec): burst of 5 and feature-request page feedback.html (app Feedback button opens it); not yet phone tested.
 - 29 Dec: "Feedback" renamed "Report an issue"; form has Submit only, saves to Supabase table gpscamera_reports (Integrated Dashboard), copied to FEEDBACK.md every 30 min; not yet phone tested.
+- 29 Dec: Report an issue is now a form inside the app with Submit; not yet phone tested.
