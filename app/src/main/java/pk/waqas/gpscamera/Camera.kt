@@ -99,13 +99,13 @@ internal fun MainActivity.flip() {
 internal fun MainActivity.values(mime: String, folder: String) = ContentValues().apply {
     put(MediaStore.MediaColumns.DISPLAY_NAME, "GPS_" + System.currentTimeMillis())
     put(MediaStore.MediaColumns.MIME_TYPE, mime)
-    if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GeoProof")
+    if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GPS Camera")
 }
 
 // Android 9 and older ignore RELATIVE_PATH, so give the full file path
 internal fun MainActivity.place(v: ContentValues, folder: String) {
     if (Build.VERSION.SDK_INT >= 29) return
-    val dir = File(Environment.getExternalStoragePublicDirectory(folder), "GeoProof").apply { mkdirs() }
+    val dir = File(Environment.getExternalStoragePublicDirectory(folder), "GPS Camera").apply { mkdirs() }
     @Suppress("DEPRECATION")
     v.put(MediaStore.MediaColumns.DATA, File(dir, v.getAsString(MediaStore.MediaColumns.DISPLAY_NAME)).absolutePath)
 }
