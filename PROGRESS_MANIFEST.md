@@ -171,3 +171,5 @@ Step 1 phone checks:
 - Compatibility, testing and licence reports
 
 ZIP backup (More menu) and audit log were added on 29 Dec; not yet phone tested. Portrait lock was already in place. v53 onward needs phone testing.
+
+Camera screen layout (29 Dec): Flash (Off/On/Auto menu) and Torch sit on the preview under Report an issue. Options shows Timer, Grid, Exposure, Level and More; More opens a panel with Burst, Additional notes, Route and Files. Not yet phone tested.

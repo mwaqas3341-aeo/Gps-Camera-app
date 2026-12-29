@@ -118,14 +118,20 @@ class MainActivity : ComponentActivity(), LocationListener {
             ImageCapture.FLASH_MODE_ON to "On")
         var flashAt = 0
         lateinit var flashCell: Pair<LinearLayout, ImageButton>
-        flashCell = icon(R.drawable.ic_torch, t("Flash", "فلیش") + " Off", 46) {
+        flashCell = icon(R.drawable.ic_torch, t("Flash", "فلیش") + " Off", 46) { anchor ->
             if (camera.cameraInfo?.hasFlashUnit() != true) {
                 toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
                 return@icon
             }
-            flashAt = (flashAt + 1) % 3
-            camera.imageCaptureFlashMode = modes[flashAt].first
-            label(flashCell, t("Flash", "فلیش") + " " + modes[flashAt].second)
+            PopupMenu(this, anchor).apply {
+                modes.forEachIndexed { i, mode -> menu.add(0, i, i, mode.second) }
+                setOnMenuItemClickListener {
+                    flashAt = it.itemId
+                    camera.imageCaptureFlashMode = modes[flashAt].first
+                    label(flashCell, t("Flash", "فلیش") + " " + modes[flashAt].second)
+                    true
+                }
+            }.show()
         }
         lateinit var timerCell: Pair<LinearLayout, ImageButton>
         timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 46) { anchor ->
@@ -171,8 +177,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val burstCell = icon(R.drawable.ic_camera, t("Burst 5", "۵ تصاویر"), 46) {
             if (!capturing && countdown == null) { burstLeft = 4; inBurst = true; takePhoto() }
         }
-        val tools = listOf(burstCell, exposureCell, levelCell, flashCell,
-            icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
+        val torchCell = icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 if (camera.cameraInfo?.hasFlashUnit() != true) {
                     toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
                     return@icon
@@ -180,7 +185,8 @@ class MainActivity : ComponentActivity(), LocationListener {
                 torch = !torch; camera.enableTorch(torch)
                 if (torch) it.setColorFilter(orange) else it.clearColorFilter()
                 torchButton = it
-            },
+            }
+        val tools = listOf(burstCell, exposureCell, levelCell,
             timerCell,
             icon(R.drawable.ic_grid, t("Grid", "گرڈ"), 46) {
                 val show = grid.visibility != android.view.View.VISIBLE
@@ -189,7 +195,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             },
             detailsCell,
             icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
-            icon(R.drawable.ic_export, t("More", "مزید"), 46) { anchor ->
+            icon(R.drawable.ic_export, t("Files", "فائلیں"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
                     listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks", "Backup (ZIP)")
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
@@ -256,13 +262,35 @@ class MainActivity : ComponentActivity(), LocationListener {
                 chip.setOnClickListener { camera.setZoomRatio(level) }
             }
         }
-        val panel = ScrollView(this).apply {
-            visibility = android.view.View.GONE
+        // The first tools sit beside the preview; "More" opens the rest in a panel on screen
+        fun named(c: Pair<LinearLayout, ImageButton>) = c.second.contentDescription.toString()
+        val side = listOf(timerCell, tools.first { named(it) == t("Grid", "گرڈ") }, exposureCell, levelCell)
+        val rest = tools - side.toSet()
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE; isClickable = true
+            setBackgroundColor(0xE6121212.toInt())
+            setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            rest.chunked(4).forEach { row ->
+                addView(LinearLayout(this@MainActivity).apply {
+                    row.forEach { addView(it.first, LinearLayout.LayoutParams(0, -2, 1f)) }
+                    repeat(4 - row.size) { addView(android.view.View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f)) }
+                }, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
+        val more = icon(R.drawable.ic_export, t("More", "مزید"), 46) {
+            sheet.visibility = if (sheet.visibility == android.view.View.VISIBLE) android.view.View.GONE else android.view.View.VISIBLE
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE
             setBackgroundColor(0xB0000000.toInt())
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                tools.forEach { addView(it.first, LinearLayout.LayoutParams((86 * dp).toInt(), -2).apply { topMargin = (6 * dp).toInt() }) }
-            })
+            (side + more).forEach { addView(it.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2).apply { topMargin = (4 * dp).toInt() }) }
+        }
+        val lights = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            listOf(flashCell, torchCell).forEach {
+                it.first.setBackgroundColor(0x80000000.toInt())
+                addView(it.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2).apply { bottomMargin = (4 * dp).toInt() })
+            }
         }
         val view = FrameLayout(this).apply {
             addView(preview)
@@ -271,8 +299,10 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(zoom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 bottomMargin = (12 * dp).toInt()
             })
-            addView(pauseButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
-            addView(panel, FrameLayout.LayoutParams(-2, -1, Gravity.START))
+            addView(pauseButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            addView(lights, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+            addView(panel, FrameLayout.LayoutParams(-2, -2, Gravity.START))
+            addView(sheet, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         }
         status = TextView(this).apply {
             gravity = Gravity.CENTER; textSize = 13f; setBackgroundColor(0xFF121212.toInt())
@@ -294,6 +324,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val options = icon(R.drawable.ic_settings, t("Options", "اختیارات"), 40) {
             val show = panel.visibility != android.view.View.VISIBLE
             panel.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            if (!show) sheet.visibility = android.view.View.GONE
             if (show) it.setColorFilter(orange) else it.clearColorFilter()
         }
         val top = LinearLayout(this).apply {
