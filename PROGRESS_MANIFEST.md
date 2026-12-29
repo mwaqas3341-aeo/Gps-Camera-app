@@ -201,3 +201,4 @@ Urdu for gallery, maps and reports is left until the end, as requested.
 - Stamp logo stays left of the text by default
 - Not planned for now: database, plain video copy. Reports stay in English.
 - Open: Android 5-9 testing
+- [x] "Route" renamed "Route mapping"; opens a popup (Start, Stop, Add place name, Saved routes) on the camera screen. Built, not yet phone tested.

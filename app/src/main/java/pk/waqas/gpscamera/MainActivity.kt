@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) confirmRestore(uri)
     }
+    internal val askRouteNotice = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { beginRoute() }
     internal val visits by lazy { File(filesDir, "visits.csv") }
     internal var exportVisits = false
     internal val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
@@ -199,7 +201,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 if (show) it.setColorFilter(orange) else it.clearColorFilter()
             },
             detailsCell,
-            icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
+            icon(R.drawable.ic_map, t("Route mapping", "راستہ میپنگ"), 46) { routeMenu(it) },
             icon(R.drawable.ic_export, t("Files", "فائلیں"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
                     listOf(t("Export CSV", "CSV برآمد کریں"), t("PDF report", "PDF رپورٹ"), t("KMZ (Google Earth)", "KMZ (گوگل ارتھ)"), t("Draw on a photo", "تصویر پر لکیریں"), t("Visits", "دورے"), t("Offline map", "آف لائن نقشہ"), t("Video GPS tracks", "ویڈیو کے GPS راستے"), t("Backup (ZIP)", "بیک اپ (ZIP)"), t("Restore backup", "بیک اپ بحال کریں"))

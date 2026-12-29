@@ -54,7 +54,8 @@ class RouteActivity : ComponentActivity() {
         val view = ListView(this)
         view.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, names.map {
             val p = Routes.points(this, it)
-            if (p.isEmpty()) "$it (no points yet)" else
+            val place = prefs.getString("name_$it", null)?.let { n -> "$n\n" } ?: ""
+            place +             if (p.isEmpty()) "$it (no points yet)" else
                 "${day.format(Date(p.first().time))}\n%.1f km, %d stops".format(Locale.US, Routes.distanceKm(p), Routes.stops(p).size)
         })
         view.setOnItemClickListener { _, _, i, _ -> show(names[i]) }
