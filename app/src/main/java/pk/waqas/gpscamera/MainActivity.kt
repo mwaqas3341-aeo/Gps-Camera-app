@@ -664,6 +664,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         })
         lock.setCancelable(false)
         lock.show()
+        urduFont(lock.window!!.decorView)
         if (android.os.Build.VERSION.SDK_INT >= 28) addFingerprint(input.parent as LinearLayout) {
             unlocked = true; leftAt = 0; lockShown = false; lock.dismiss()
         }
@@ -1132,6 +1133,7 @@ Coordinates work without internet. Address and online map need internet.""",
             addView(ScrollView(this@MainActivity).apply { addView(page) }, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         dialog.show()
+        urduFont(dialog.window!!.decorView)
     }
 
     internal fun activeVisit(): String? = prefs.getString("active", null)

@@ -189,3 +189,4 @@ Preview and start screen built, not yet phone tested.
 - [x] Compatibility report (COMPATIBILITY.md)
 Urdu for gallery, maps and reports is left until the end, as requested.
 - [x] Urdu for the in-app gallery and offline map screens (built, not yet phone tested). PDF and other reports remain English.
+- [x] Noto Nastaliq Urdu for Urdu text on screens (built, not yet phone tested). Popup menus and the photo stamp keep their current fonts.

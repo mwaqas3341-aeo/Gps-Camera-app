@@ -50,6 +50,7 @@ internal fun MainActivity.feedback() {
         .create()
     dialog.setCanceledOnTouchOutside(false)
     dialog.show()
+    urduFont(dialog.window!!.decorView)
     val send = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
     // Set after show() so the form stays open, with its text, if sending fails
     send.setOnClickListener {
