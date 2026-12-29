@@ -23,7 +23,7 @@ Built = released, not fully phone tested. This table replaces the older module t
 | Export | CSV, PDF, KMZ | JSON, ZIP |
 | Security | PIN, photo hashes | Biometric, video hashes, audit log, backup |
 | Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, splash, shutter blades, other animations |
-| Release | GitHub Actions releases, README | Signed release APK, compatibility, test and licence reports |
+| Release | GitHub Actions signed release APK, README | Compatibility, test and licence reports |
 
 ## Phone test results (26 Dec 2026)
 - **Tested:** photo saved as original and stamped copy; officer, designation, Markaz, tehsil, district, coordinates, accuracy (4 m), altitude and time correct on the stamp.
