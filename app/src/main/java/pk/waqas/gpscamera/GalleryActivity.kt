@@ -34,7 +34,7 @@ class GalleryActivity : ComponentActivity() {
         super.onCreate(state)
         val spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@GalleryActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Stamped photos and videos", "Photos", "Videos", "Original photos", "Favourites", "Photos taken near me (500 m)"))
+                listOf(tr("Stamped photos and videos"), tr("Photos"), tr("Videos"), tr("Original photos"), tr("Favourites"), tr("Photos taken near me (500 m)")))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, position: Int, id: Long) {
                     filter = position; show()
@@ -42,7 +42,7 @@ class GalleryActivity : ComponentActivity() {
                 override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         }
-        empty = TextView(this).apply { text = "Nothing here yet"; gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
+        empty = TextView(this).apply { text = tr("Nothing here yet"); gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
         val box = EditText(this).apply {
             hint = "Search: site, reference, visit, date (yyyymmdd)"; setSingleLine()
             addTextChangedListener(object : android.text.TextWatcher {
@@ -51,7 +51,7 @@ class GalleryActivity : ComponentActivity() {
                 override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
             })
         }
-        val shareAll = Button(this).apply { text = "Share all shown"; setOnClickListener { shareShown() } }
+        val shareAll = Button(this).apply { text = tr("Share all shown"); setOnClickListener { shareShown() } }
         grid = GridView(this).apply {
             numColumns = 3; horizontalSpacing = 4; verticalSpacing = 4
             setOnItemClickListener { _, _, i, _ -> view(shown[i]) }
@@ -82,7 +82,7 @@ class GalleryActivity : ComponentActivity() {
 
     private fun shareShown() {
         if (shown.isEmpty()) return
-        if (shown.size > 30) return toast("Narrow the search to 30 files or fewer")
+        if (shown.size > 30) return toast(tr("Narrow the search to 30 files or fewer"))
         val send = Intent(Intent.ACTION_SEND_MULTIPLE)
             .setType(if (shown.all { !it.video }) "image/jpeg" else "*/*")
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(shown.map { it.uri }))
@@ -118,7 +118,7 @@ class GalleryActivity : ComponentActivity() {
 
     private fun show() {
         val me = if (filter == 5) here() else null
-        if (filter == 5 && me == null) toast("Current location not known yet. Open the camera first.")
+        if (filter == 5 && me == null) toast(tr("Current location not known yet. Open the camera first."))
         shown = all.filter {
             val original = it.name.contains("_original")
             val info = shot(it)
@@ -189,8 +189,8 @@ class GalleryActivity : ComponentActivity() {
             text = label; setOnClickListener { action() }
         }
         val bar = LinearLayout(this).apply {
-            listOf(button("Share") { share(item) }, button("Details") { details(item) },
-                button("Delete") { delete(item, dialog) }, button("Close") { dialog.dismiss() })
+            listOf(button(tr("Share")) { share(item) }, button(tr("Details")) { details(item) },
+                button(tr("Delete")) { delete(item, dialog) }, button(tr("Close")) { dialog.dismiss() })
                 .forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
         }
         dialog.setContentView(LinearLayout(this).apply {
@@ -217,15 +217,15 @@ class GalleryActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle(item.name).setMessage("Saved $date" + (shot(item)?.let {
             "\nLocation: ${it.lat ?: "none"}, ${it.lon ?: ""}\nAccuracy: ${it.accuracy} m\nSite: ${it.school}" +
             "\nReference: ${it.emis}\nVisit: ${it.visit}\nSHA-256 (stamped): ${it.hash}"
-        } ?: "")).setPositiveButton("OK", null).show()
+        } ?: "")).setPositiveButton(tr("OK"), null).show()
     }
 
     private fun delete(item: Item, viewer: Dialog) {
-        AlertDialog.Builder(this).setTitle("Delete this file?").setMessage(item.name)
-            .setPositiveButton("Delete") { _, _ ->
+        AlertDialog.Builder(this).setTitle(tr("Delete this file?")).setMessage(item.name)
+            .setPositiveButton(tr("Delete")) { _, _ ->
                 try { contentResolver.delete(item.uri, null, null); viewer.dismiss(); load() }
                 catch (e: Exception) { toast("Delete failed: ${e.message}") }
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton(tr("Cancel"), null).show()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

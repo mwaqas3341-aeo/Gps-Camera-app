@@ -61,8 +61,8 @@ class OfflineMapActivity : ComponentActivity() {
         val done = file.exists() && (p == null || p.first == DownloadManager.STATUS_SUCCESSFUL)
         if (done) return showMap()
         if (p != null && p.first != DownloadManager.STATUS_FAILED) {
-            val info = text("Downloading…")
-            button("Cancel download") { remove(); render() }
+            val info = text(tr("Downloading…"))
+            button(tr("Cancel download")) { remove(); render() }
             val next = object : Runnable {
                 override fun run() {
                     val now = progress()
@@ -80,8 +80,8 @@ class OfflineMapActivity : ComponentActivity() {
         text((if (p != null) "The download failed. Check internet and free storage.\n\n" else "") +
             "Download the Pakistan map once (about 190 MB). After that it works without internet.\n\n" +
             "Map data © OpenStreetMap contributors, file from mapsforge.org.")
-        button("Download offline map") { download() }
-        button("Online map") { startActivity(Intent(this, MapActivity::class.java)) }
+        button(tr("Download offline map")) { download() }
+        button(tr("Online map")) { startActivity(Intent(this, MapActivity::class.java)) }
     }
 
     private fun download() {
@@ -103,11 +103,11 @@ class OfflineMapActivity : ComponentActivity() {
     }
 
     private fun showMap() {
-        button("Online map") { startActivity(Intent(this, MapActivity::class.java)) }
-        button("Delete offline map") {
-            AlertDialog.Builder(this).setTitle("Delete the offline map?")
-                .setPositiveButton("Delete") { _, _ -> remove(); render() }
-                .setNegativeButton("Cancel", null).show()
+        button(tr("Online map")) { startActivity(Intent(this, MapActivity::class.java)) }
+        button(tr("Delete offline map")) {
+            AlertDialog.Builder(this).setTitle(tr("Delete the offline map?"))
+                .setPositiveButton(tr("Delete")) { _, _ -> remove(); render() }
+                .setNegativeButton(tr("Cancel"), null).show()
         }
         text("Tap a pin for details. Orange: photos, blue: videos. © OpenStreetMap contributors")
         try {
@@ -132,7 +132,7 @@ class OfflineMapActivity : ComponentActivity() {
                         if (!contains(layerXY, tapXY)) return false
                         AlertDialog.Builder(this@OfflineMapActivity).setTitle(s.id)
                             .setMessage("${s.school}\n${s.lat}, ${s.lon}\nAccuracy ${s.accuracy} m")
-                            .setPositiveButton("OK", null).show()
+                            .setPositiveButton(tr("OK"), null).show()
                         return true
                     }
                 })
@@ -148,7 +148,7 @@ class OfflineMapActivity : ComponentActivity() {
                     override fun onTap(tapLatLong: LatLong, layerXY: Point, tapXY: Point): Boolean {
                         if (!contains(layerXY, tapXY)) return false
                         AlertDialog.Builder(this@OfflineMapActivity).setTitle("Video")
-                            .setMessage("${row[1]}\n$lat, $lon").setPositiveButton("OK", null).show()
+                            .setMessage("${row[1]}\n$lat, $lon").setPositiveButton(tr("OK"), null).show()
                         return true
                     }
                 })
@@ -159,7 +159,7 @@ class OfflineMapActivity : ComponentActivity() {
             map = view
             root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         } catch (e: Exception) {
-            text("The map file could not be read. Delete it and download again.")
+            text(tr("The map file could not be read. Delete it and download again."))
         }
     }
 
