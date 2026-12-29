@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPS Camera: suggest a feature</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px system-ui,sans-serif;max-width:32rem;margin:auto;padding:1rem}
+label{display:block;margin:1rem 0 .3rem}
+input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:.7rem;border-radius:8px;border:1px solid #888}
+button{margin-top:1rem;background:#ff8a00;color:#111;border:0;font-weight:600}
+</style></head><body>
+<h1>Suggest a feature</h1>
+<p>Your message will be <strong>public</strong>. Don’t include phone numbers, ID numbers or other personal details.</p>
+<form id="f">
+<label for="k">Type</label><select id="k"><option>New feature</option><option>Problem</option><option>Other</option></select>
+<label for="s">Short title</label><input id="s" required maxlength="80">
+<label for="d">Details</label><textarea id="d" rows="6" required maxlength="2000"></textarea>
+<button>Send on GitHub (free account needed)</button>
+<button type="button" id="share">No account? Share or copy it to the developer</button>
+</form>
+<p id="note" role="status"></p>
+<script>
+const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
+const title=()=>'Feedback ('+$('k').value+'): '+$('s').value.trim();
+const body=()=>$('d').value.trim()+'\n\nApp version: '+(q.get('version')||'unknown')+'\nPhone: '+(q.get('phone')||'unknown');
+$('f').onsubmit=e=>{e.preventDefault();
+  location.href='https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues/new?title='+encodeURIComponent(title())+'&body='+encodeURIComponent(body());
+  $('note').textContent='On GitHub, press “Create” to finish sending.'};
+$('share').onclick=async()=>{ if(!$('f').reportValidity())return; const text=title()+'\n\n'+body();
+  try{ if(navigator.share){await navigator.share({text})} else {await navigator.clipboard.writeText(text);$('note').textContent='Copied. Paste it in a message to the developer.'} }
+  catch(e){ if(e.name!=='AbortError')$('note').textContent='Couldn’t share. Select your text and copy it.' } };
+</script></body></html>

@@ -15,7 +15,7 @@ Built = released, not fully phone tested. This table replaces the older module t
 
 | Area | Built | Remaining |
 |---|---|---|
-| Camera | Capture, switch, flash, torch, timer, grid, zoom, exposure, level, photo quality and shape | Burst, preview/retake, orientation lock |
+| Camera | Capture, switch, flash, torch, timer, grid, zoom, exposure, level, burst, photo quality and shape | Preview/retake, orientation lock |
 | Video | 480p-1080p, audio, stamp, pause, GPS track | Stamped and plain copy from one recording |
 | Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Template preview, default logo |
 | Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database, location filter |
@@ -156,3 +156,4 @@ Step 1 phone checks:
 - [ ] Android 5-9: photo and video appear in GeoProof folders
 
 - Added (29 Dec): exposure control and level line under Options; not yet phone tested.
+- Added (29 Dec): burst of 5 and feature-request page feedback.html (app Feedback button opens it); not yet phone tested.

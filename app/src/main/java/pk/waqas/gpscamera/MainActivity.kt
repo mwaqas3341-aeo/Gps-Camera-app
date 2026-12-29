@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     internal var torch = false
     internal var live = false // true only after CameraX reports that recording started
     @Volatile internal var capturing = false
+    @Volatile internal var burstLeft = 0
     internal val shutter by lazy { android.media.MediaActionSound() }
     internal var trackId: String? = null
     internal var exportSource: File? = null
@@ -160,7 +161,10 @@ class MainActivity : ComponentActivity(), LocationListener {
             level.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
             if (show) it.setColorFilter(orange) else it.clearColorFilter()
         }
-        val tools = listOf(exposureCell, levelCell, flashCell,
+        val burstCell = icon(R.drawable.ic_camera, t("Burst 5", "۵ تصاویر"), 46) {
+            if (!capturing && countdown == null) { burstLeft = 4; takePhoto() }
+        }
+        val tools = listOf(burstCell, exposureCell, levelCell, flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 if (camera.cameraInfo?.hasFlashUnit() != true) {
                     toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
@@ -526,7 +530,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     internal fun feedback() {
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
-            "https://github.com/mwaqas3341-aeo/Gps-Camera-app/issues/new?template=feedback.yml&version=$version&phone=" +
+            "https://mwaqas3341-aeo.github.io/Gps-Camera-app/feedback.html?version=$version&phone=" +
                 android.net.Uri.encode("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"))))
     }
 

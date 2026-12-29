@@ -128,9 +128,12 @@ internal fun MainActivity.takePhoto() {
             try { save(image, l, at, visit, mark) }
             catch (e: Exception) { toast("Photo failed: ${e.message}") }
             catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
-            finally { image.close(); capturing = false }
+            finally {
+                image.close(); capturing = false
+                runOnUiThread { if (burstLeft > 0 && !isFinishing) { burstLeft--; takePhoto() } }
+            }
         }
-        override fun onError(e: ImageCaptureException) { capturing = false; toast("Photo failed: ${e.message}") }
+        override fun onError(e: ImageCaptureException) { capturing = false; burstLeft = 0; toast("Photo failed: ${e.message}") }
     })
 }
 
