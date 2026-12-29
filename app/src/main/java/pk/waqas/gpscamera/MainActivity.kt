@@ -479,7 +479,13 @@ class MainActivity : ComponentActivity(), LocationListener {
         val path = File(filesDir, "logo").path
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, o)
-        if (o.outWidth <= 0) return null
+        if (o.outWidth <= 0) {
+            // Default logo until the user chooses their own
+            val art = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.logo_default) ?: return null
+            val picture = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+            art.setBounds(0, 0, 512, 512); art.draw(Canvas(picture))
+            return picture
+        }
         o.inSampleSize = maxOf(1, maxOf(o.outWidth, o.outHeight) / 512)
         o.inJustDecodeBounds = false
         return BitmapFactory.decodeFile(path, o)
@@ -1029,6 +1035,16 @@ Coordinates work without internet. Address and online map need internet.""",
         mark.addView(Button(this).apply {
             text = t("Choose logo", "لوگو منتخب کریں"); setOnClickListener { pickLogo.launch("image/*") }
         })
+        mark.caption(t("Best logo: square PNG, 512 × 512 pixels, transparent background", "بہترین لوگو: مربع PNG، ‏512 × 512، شفاف پس منظر"))
+        mark.addView(Button(this).apply {
+            text = t("Use default logo", "اصل لوگو استعمال کریں")
+            setOnClickListener { File(filesDir, "logo").delete(); logo = loadLogo(); toast(t("Default logo set", "اصل لوگو لگ گیا")) }
+        })
+        val logoPlace = mark.choice(t("Logo position", "لوگو کی جگہ"),
+            listOf(t("In stamp, left of text", "مہر میں، تحریر کے بائیں"), t("In stamp, right of text", "مہر میں، تحریر کے دائیں"),
+                t("Top left corner", "اوپر بائیں کونا"), t("Top right corner", "اوپر دائیں کونا"),
+                t("Bottom left corner", "نیچے بائیں کونا"), t("Bottom right corner", "نیچے دائیں کونا"),
+                t("No logo", "کوئی لوگو نہیں")), prefs.getInt("logo_pos", 0))
         val captionBox = mark.toggle(t("Show captions", "عنوان دکھائیں"), prefs.getBoolean("captions", false))
         mark.addView(Button(this).apply { text = t("Stamp line order", "سطروں کی ترتیب"); setOnClickListener { editOrder() } })
         val custom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; mark.addView(this) }
@@ -1119,6 +1135,7 @@ Coordinates work without internet. Address and online map need internet.""",
                     putBoolean("name_ref", nameRef.isChecked)
                     putBoolean("name_notes", nameNotes.isChecked)
                     putInt("template", template.selectedItemPosition)
+                    putInt("logo_pos", logoPlace.selectedItemPosition)
                 }.apply()
                 dialog.dismiss()
                 if (recording == null) recreate()

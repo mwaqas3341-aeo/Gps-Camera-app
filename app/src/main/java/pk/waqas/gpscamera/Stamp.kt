@@ -152,39 +152,62 @@ internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, l: Location? = fi
     order().forEach { key -> groups[key]?.let { lines += it } }
     if (lines.isEmpty()) return
     var size = minOf(w, h) / 34f * stampPercent() / 100f
-    val mark = logo
-    val box = if (mark == null) 0f else minOf(w, h) * listOf(0.10f, 0.16f, 0.24f)[prefs.getInt("logo_size", 1)]
+    val place = prefs.getInt("logo_pos", 0)
+    val mark = if (place == 6) null else logo
+    val inside = mark != null && place < 2
+    val shape = if (mark == null) 1f else mark.width.toFloat() / mark.height
+    val smallest = minOf(w, h) * listOf(0.10f, 0.16f, 0.24f)[prefs.getInt("logo_size", 1)]
     var rows: List<String>
+    var height: Float
+    var logoWidth: Float
     while (true) {
         paint.textSize = size
-        val room = minOf(w - 4 * size - box, w * prefs.getInt("stamp_w", 80) / 100f).coerceAtLeast(size * 4)
+        // Inside the stamp the logo is as tall as the stamp itself, so its width follows the number of lines
+        logoWidth = if (inside) maxOf(lines.size * size * 1.4f + size, smallest) * shape else 0f
+        var room = minOf(w - 4 * size - logoWidth, w * prefs.getInt("stamp_w", 80) / 100f).coerceAtLeast(size * 4)
         rows = lines.flatMap { wrap(paint, it, room) }
-        if (rows.size * size * 1.4f <= h * 0.85f || size < 8f) break
+        height = rows.size * size * 1.4f + size
+        if (inside) {
+            height = maxOf(height, smallest)
+            logoWidth = height * shape
+        }
+        val fits = height <= h * 0.85f && (!inside || logoWidth + rows.maxOf { paint.measureText(it) } + 4 * size <= w)
+        if (fits || size < 8f) break
         size *= 0.9f
     }
     lines.clear(); lines.addAll(rows)
     val widest = lines.maxOf { paint.measureText(it) }
     stampTextShare = widest / w
     val pad = size * 0.6f
-    val height = maxOf(size * (lines.size * 1.4f) + pad * 1.4f, box + pad * 2)
-    val boxWidth = widest + pad * 2 + if (mark == null) 0f else box + pad
+    val boxWidth = widest + pad * 2 + logoWidth
     val corner = prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0)
     val x = if (corner % 2 == 0) pad else w - pad - boxWidth
     val y = if (corner < 2) h - pad - height else pad
     stampBox = RectF(x / w, y / h, (x + boxWidth) / w, (y + height) / h)
     frameShape = w / h
+    val box = RectF(x, y, x + boxWidth, y + height)
     val dim = prefs.getInt("dim", 60)
     if (on(items[8]) && dim > 0) {
         paint.color = Color.argb(dim * 255 / 100, 0, 0, 0)
-        c.drawRoundRect(RectF(x, y, x + boxWidth, y + height), pad, pad, paint)
+        c.drawRoundRect(box, pad, pad, paint)
     } else paint.setShadowLayer(size / 8, 0f, 0f, Color.BLACK)
     paint.color = prefs.getInt("stamp_rgb", Color.WHITE)
     var textX = x + pad
     if (mark != null) {
-        val scale = box / maxOf(mark.width, mark.height)
-        val up = y + (height - mark.height * scale) / 2
-        c.drawBitmap(mark, null, RectF(textX, up, textX + mark.width * scale, up + mark.height * scale), paint)
-        textX += box + pad
+        if (inside) {
+            val left = if (place == 0) x else x + boxWidth - logoWidth
+            c.drawBitmap(mark, null, RectF(left, y, left + logoWidth, y + height), paint)
+            if (place == 0) textX += logoWidth
+        } else {
+            val tall = smallest / maxOf(1f, shape)
+            val wide = tall * shape
+            val left = if (place % 2 == 0) pad else w - pad - wide
+            var top = if (place < 4) pad else h - pad - tall
+            // Never cover the stamp: move just above or below it
+            if (RectF.intersects(RectF(left, top, left + wide, top + tall), box))
+                top = if (place < 4) box.bottom + pad else box.top - pad - tall
+            c.drawBitmap(mark, null, RectF(left, top, left + wide, top + tall), paint)
+        }
     }
     lines.forEachIndexed { i, t -> c.drawText(t, textX, y + pad * 0.4f + size * (i * 1.4f + 1.2f), paint) }
 }
