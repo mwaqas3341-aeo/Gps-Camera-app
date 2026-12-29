@@ -21,7 +21,7 @@ Built = released, not fully phone tested. This table replaces the older module t
 | Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database, location filter |
 | Map | Online and offline map with pins | Video pins |
 | Export | CSV, PDF, KMZ, ZIP backup with JSON | None listed |
-| Security | PIN, photo and video hashes, audit log | Biometric lock |
+| Security | PIN, fingerprint (Android 9+), photo and video hashes, audit log | None listed |
 | Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, splash, shutter blades, other animations |
 | Release | GitHub Actions signed release APK, README | Compatibility, test and licence reports |
 
@@ -165,11 +165,15 @@ Step 1 phone checks:
 ## Still not built (29 Dec 2026)
 - Stamped and plain copy from one video recording
 - Template preview, default logo, splash screen
-- Database, location filter, video pins, restore from backup
-- Biometric lock
+- Database, location filter, video pins
 - Full Urdu, remaining animations
 - Compatibility, testing and licence reports
 
 ZIP backup (More menu) and audit log were added on 29 Dec; not yet phone tested. Portrait lock was already in place. v53 onward needs phone testing.
 
 Camera screen layout (29 Dec): Flash (Off/On/Auto menu) and Torch sit on the preview under Report an issue. Options shows Timer, Grid, Exposure, Level and More; More opens a panel with Burst, Additional notes, Route and Files. Not yet phone tested.
+
+## Completed (29 Dec 2026, latest)
+- [x] Restore from ZIP backup (More > Files > Restore backup): records and logs, keeps a .bak copy
+- [x] Fingerprint unlock on the PIN screen, Android 9 and newer
+Both built, not yet phone tested.

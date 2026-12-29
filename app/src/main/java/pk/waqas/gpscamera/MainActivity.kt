@@ -50,6 +50,10 @@ class MainActivity : ComponentActivity(), LocationListener {
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) writeBackup(uri)
     }
+    internal val restore = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) confirmRestore(uri)
+    }
     internal val visits by lazy { File(filesDir, "visits.csv") }
     internal var exportVisits = false
     internal val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
@@ -197,7 +201,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
             icon(R.drawable.ic_export, t("Files", "فائلیں"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks", "Backup (ZIP)")
+                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks", "Backup (ZIP)", "Restore backup")
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
@@ -209,6 +213,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                             }
                             4 -> visitMenu()
                             7 -> backup.launch("gps_camera_backup.zip")
+                            8 -> restore.launch(arrayOf("application/zip", "application/octet-stream"))
                             5 -> open(android.content.Intent(this@MainActivity, OfflineMapActivity::class.java))
                             3 -> open(android.content.Intent(this@MainActivity, AnnotateActivity::class.java))
                             else -> open(android.content.Intent(this@MainActivity, ReportActivity::class.java)
@@ -658,6 +663,9 @@ class MainActivity : ComponentActivity(), LocationListener {
         })
         lock.setCancelable(false)
         lock.show()
+        if (android.os.Build.VERSION.SDK_INT >= 28) addFingerprint(input.parent as LinearLayout) {
+            unlocked = true; leftAt = 0; lockShown = false; lock.dismiss()
+        }
     }
 
     override fun onStop() {
