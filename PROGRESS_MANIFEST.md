@@ -16,7 +16,7 @@ Built = released, not fully phone tested. This table replaces the older module t
 | Area | Built | Remaining |
 |---|---|---|
 | Camera | Capture, switch, flash, torch, timer, portrait lock, grid, zoom, exposure, level, burst, photo quality and shape | None listed |
-| Video | 480p-1080p, audio, stamp, pause, GPS track | Stamped and plain copy from one recording |
+| Video | 480p-1080p, audio, stamp, pause, GPS track | None; stamped video only is fine |
 | Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Default logo |
 | Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database |
 | Map | Online and offline map with pins | None listed |
@@ -163,7 +163,7 @@ Step 1 phone checks:
 - 29 Dec: optional photo review (Keep, or Delete and retake; log entry stays) and video hashes added to the CSV export; not yet phone tested.
 
 ## Still not built (29 Dec 2026)
-- Stamped and plain copy from one video recording
+- Stamped and plain video copy: dropped, stamped video only is fine
 - Default logo
 - Database
 - Full Urdu, remaining animations
