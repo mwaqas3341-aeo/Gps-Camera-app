@@ -599,7 +599,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                     .setPositiveButton("Update") { _, _ ->
                         try {
                             startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("$repo/download/GeoProofPro.apk")))
+                                android.net.Uri.parse("$repo/download/GPSCamera.apk")))
                         } catch (e: Exception) { toast("No browser found") }
                     }.setNegativeButton("Later", null).show()
             }

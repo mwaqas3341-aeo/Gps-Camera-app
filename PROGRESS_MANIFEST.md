@@ -191,3 +191,4 @@ Urdu for gallery, maps and reports is left until the end, as requested.
 - [x] Urdu for the in-app gallery and offline map screens (built, not yet phone tested). PDF and other reports remain English.
 - [x] Noto Nastaliq Urdu for Urdu text on screens (built, not yet phone tested). Popup menus and the photo stamp keep their current fonts.
 - [x] App icon (lens pin) and default stamp logo (viewfinder); logo fills stamp height; position: in stamp left/right, any corner, or none; upload size hint. Built, not yet phone tested.
+- [x] APK is now GPSCamera.apk and releases are titled GPS Camera. GeoProofPro.apk is still attached so older installs can update.

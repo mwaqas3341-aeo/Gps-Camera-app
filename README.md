@@ -2,7 +2,7 @@
 GPS-stamped photos and videos for Android 5.0 and newer.
 
 ## Install
-Download the [latest APK](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest/download/GeoProofPro.apk), open it and allow installing from this source. Allow camera, location and microphone.
+Download the [latest APK](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest/download/GPSCamera.apk), open it and allow installing from this source. Allow camera, location and microphone.
 
 ## Update
 The app shows **Update available**, or use Settings > About > Check for update. Install over the old app. Do not uninstall, or records and settings are lost.
