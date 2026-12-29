@@ -297,7 +297,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 orientation = LinearLayout.VERTICAL
                 addView(gpsDot, -1, -2)
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            val help = icon(R.drawable.ic_feedback, t("Feedback", "رائے"), 40) { feedback() }
+            val help = icon(R.drawable.ic_feedback, t("Report an issue", "مسئلہ بتائیں"), 40) { feedback() }
             addView(help.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2))
         }
         val nav = LinearLayout(this).apply {
@@ -1028,7 +1028,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val about = section(t("ABOUT", "ایپ کے بارے میں"))
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         about.caption("GPS Camera, version $version")
-        about.addView(Button(this).apply { text = t("Send feedback", "رائے بھیجیں"); setOnClickListener { feedback() } })
+        about.addView(Button(this).apply { text = t("Report an issue", "مسئلہ بتائیں"); setOnClickListener { feedback() } })
         about.addView(Button(this).apply { text = t("Check for update", "اپ ڈیٹ دیکھیں"); setOnClickListener { checkUpdate(true) } })
         about.addView(Button(this).apply { text = t("User guide", "رہنمائی"); setOnClickListener { guide() } })
         about.caption("Photos, videos and records stay on this phone. Nothing is uploaded automatically.")
