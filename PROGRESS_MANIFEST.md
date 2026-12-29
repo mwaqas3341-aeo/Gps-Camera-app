@@ -15,13 +15,13 @@ Built = released, not fully phone tested. This table replaces the older module t
 
 | Area | Built | Remaining |
 |---|---|---|
-| Camera | Capture, switch, flash, torch, timer, grid, zoom, exposure, level, burst, photo quality and shape | Orientation lock |
+| Camera | Capture, switch, flash, torch, timer, portrait lock, grid, zoom, exposure, level, burst, photo quality and shape | None listed |
 | Video | 480p-1080p, audio, stamp, pause, GPS track | Stamped and plain copy from one recording |
 | Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Template preview, default logo |
 | Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database, location filter |
 | Map | Online and offline map with pins | Video pins |
-| Export | CSV, PDF, KMZ | JSON, ZIP |
-| Security | PIN, photo hashes | Biometric, audit log, backup |
+| Export | CSV, PDF, KMZ, ZIP backup with JSON | None listed |
+| Security | PIN, photo and video hashes, audit log | Biometric lock |
 | Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, splash, shutter blades, other animations |
 | Release | GitHub Actions signed release APK, README | Compatibility, test and licence reports |
 
@@ -161,3 +161,13 @@ Step 1 phone checks:
 - 29 Dec: Report an issue is now a form inside the app with Submit; not yet phone tested.
 - 29 Dec: long press on the preview shows a brightness line (drag up or down); not yet phone tested.
 - 29 Dec: optional photo review (Keep, or Delete and retake; log entry stays) and video hashes added to the CSV export; not yet phone tested.
+
+## Still not built (29 Dec 2026)
+- Stamped and plain copy from one video recording
+- Template preview, default logo, splash screen
+- Database, location filter, video pins, restore from backup
+- Biometric lock
+- Full Urdu, remaining animations
+- Compatibility, testing and licence reports
+
+ZIP backup (More menu) and audit log were added on 29 Dec; not yet phone tested. Portrait lock was already in place. v53 onward needs phone testing.

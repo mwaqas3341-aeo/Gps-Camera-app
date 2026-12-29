@@ -46,6 +46,10 @@ class MainActivity : ComponentActivity(), LocationListener {
     internal var exportSource: File? = null
     internal var tag: String? = null
     @Volatile internal var cleanVideo = false
+    internal val backup = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) writeBackup(uri)
+    }
     internal val visits by lazy { File(filesDir, "visits.csv") }
     internal var exportVisits = false
     internal val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
@@ -187,7 +191,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
             icon(R.drawable.ic_export, t("More", "مزید"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks")
+                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks", "Backup (ZIP)")
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
@@ -198,6 +202,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                                 else { exportSource = tracks; export.launch("gps_video_tracks.csv") }
                             }
                             4 -> visitMenu()
+                            7 -> backup.launch("gps_camera_backup.zip")
                             5 -> open(android.content.Intent(this@MainActivity, OfflineMapActivity::class.java))
                             3 -> open(android.content.Intent(this@MainActivity, AnnotateActivity::class.java))
                             else -> open(android.content.Intent(this@MainActivity, ReportActivity::class.java)
@@ -1101,6 +1106,7 @@ Coordinates work without internet. Address and online map need internet.""",
     }
 
     internal fun exportCsv(visitLog: Boolean) {
+        audit(if (visitLog) "export visits" else "export records")
         exportVisits = visitLog
         exportSource = null
         if (!(if (visitLog) visits else records).exists()) return toast("Nothing to export yet")

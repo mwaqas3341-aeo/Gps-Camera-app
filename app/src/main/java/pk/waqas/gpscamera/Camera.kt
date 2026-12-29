@@ -200,6 +200,7 @@ internal fun MainActivity.review(photo: Bitmap, saved: List<android.net.Uri>) {
             .setNegativeButton(t("Delete and retake", "حذف کر کے دوبارہ لیں")) { _, _ ->
                 try {
                     saved.forEach { contentResolver.delete(it, null, null) }
+                    audit("photo deleted after review")
                     prefs.edit().remove("last").apply()
                     showLast()
                 } catch (e: Exception) { toast("Delete failed: ${e.message}") }
