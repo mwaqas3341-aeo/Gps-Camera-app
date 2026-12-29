@@ -26,6 +26,7 @@ import java.util.concurrent.Executors
 
 internal fun MainActivity.shoot() {
     if (countdown != null || capturing) return
+    inBurst = false
     if (!poor(fix)) return count(seconds)
     android.app.AlertDialog.Builder(this)
         .setTitle(t("Poor or no GPS", "جی پی ایس کمزور ہے"))
@@ -137,12 +138,13 @@ internal fun MainActivity.takePhoto() {
     })
 }
 
-internal fun MainActivity.write(name: String, folder: String, bytes: ByteArray) {
+internal fun MainActivity.write(name: String, folder: String, bytes: ByteArray): android.net.Uri {
     val v = values("image/jpeg", folder).apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
     place(v, folder)
     val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
     contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
     prefs.edit().putString("last", uri.toString()).putBoolean("last_video", false).apply()
+    return uri
 }
 
 internal fun MainActivity.hash(b: ByteArray) =
@@ -165,7 +167,7 @@ internal fun MainActivity.save(image: ImageProxy, l: Location?, at: Date, visit:
     val original = ByteArray(buffer.remaining()).also { buffer.get(it) }
     val id = "GP_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(at)
     val keep = prefs.getBoolean("keep_original", true)
-    if (keep) write("${id}_original${suffix()}.jpg", "Pictures", original)
+    val originalUri = if (keep) write("${id}_original${suffix()}.jpg", "Pictures", original) else null
 
     var full = BitmapFactory.decodeByteArray(original, 0, original.size)!!
     val r = image.cropRect
@@ -176,7 +178,7 @@ internal fun MainActivity.save(image: ImageProxy, l: Location?, at: Date, visit:
     val out = java.io.ByteArrayOutputStream()
     copy.compress(Bitmap.CompressFormat.JPEG, listOf(100, 95, 85, 70)[prefs.getInt("jpeg", 1)], out)
     val stamped = out.toByteArray()
-    write("${id}_stamped${suffix()}.jpg", "Pictures", stamped)
+    val stampedUri = write("${id}_stamped${suffix()}.jpg", "Pictures", stamped)
 
     record(id, at, l, if (keep) hash(original) else "", hash(stamped))
     log(visit, "photo", id)
@@ -184,4 +186,23 @@ internal fun MainActivity.save(image: ImageProxy, l: Location?, at: Date, visit:
     if (mark != null) log(visit, mark, id)
     savedFx()
     toast(if (keep) "Photo and original saved" else "Photo saved")
+    if (prefs.getBoolean("review", false) && !inBurst) review(copy, listOfNotNull(stampedUri, originalUri))
+}
+
+// The photo is already saved; this lets a bad one be removed straight away
+internal fun MainActivity.review(photo: Bitmap, saved: List<android.net.Uri>) {
+    val small = Bitmap.createScaledBitmap(photo, 900, 900 * photo.height / photo.width, true)
+    runOnUiThread {
+        if (isFinishing || isDestroyed) return@runOnUiThread
+        val view = android.widget.ImageView(this).apply { setImageBitmap(small); adjustViewBounds = true }
+        android.app.AlertDialog.Builder(this).setView(view)
+            .setPositiveButton(t("Keep", "رکھیں"), null)
+            .setNegativeButton(t("Delete and retake", "حذف کر کے دوبارہ لیں")) { _, _ ->
+                try {
+                    saved.forEach { contentResolver.delete(it, null, null) }
+                    prefs.edit().remove("last").apply()
+                    showLast()
+                } catch (e: Exception) { toast("Delete failed: ${e.message}") }
+            }.show()
+    }
 }

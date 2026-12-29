@@ -50,6 +50,7 @@ internal fun MainActivity.toggleVideo() {
             }
             if (event is VideoRecordEvent.Status) elapsed = event.recordingStats.recordedDurationNanos / 1_000_000_000
             if (event is VideoRecordEvent.Finalize) {
+                if (!event.hasError()) hashVideo(event.outputResults.outputUri)
                 pauseButton.visibility = android.view.View.GONE
                 paused = false
                 recording = null
@@ -72,4 +73,20 @@ internal fun MainActivity.toggleVideo() {
         fix?.let { track(it) }
         elapsed = 0; paused = false
     } catch (e: Exception) { cleanVideo = false; toast("Recording failed: ${e.message}") }
+}
+
+// Hashes the saved video in the background, for proof that it was not changed
+internal fun MainActivity.hashVideo(uri: android.net.Uri) {
+    val app = applicationContext
+    Thread {
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(65536)
+                while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+                val hex = digest.digest().joinToString("") { "%02x".format(it) }
+                java.io.File(app.filesDir, "video_hashes.csv").appendText("${uri.lastPathSegment},${java.util.Date()},$hex\n")
+            }
+        } catch (e: Exception) { android.util.Log.w("GpsCamera", "Video hash failed", e) }
+    }.start()
 }

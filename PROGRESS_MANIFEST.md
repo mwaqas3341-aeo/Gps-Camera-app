@@ -15,13 +15,13 @@ Built = released, not fully phone tested. This table replaces the older module t
 
 | Area | Built | Remaining |
 |---|---|---|
-| Camera | Capture, switch, flash, torch, timer, grid, zoom, exposure, level, burst, photo quality and shape | Preview/retake, orientation lock |
+| Camera | Capture, switch, flash, torch, timer, grid, zoom, exposure, level, burst, photo quality and shape | Orientation lock |
 | Video | 480p-1080p, audio, stamp, pause, GPS track | Stamped and plain copy from one recording |
 | Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Template preview, default logo |
 | Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database, location filter |
 | Map | Online and offline map with pins | Video pins |
 | Export | CSV, PDF, KMZ | JSON, ZIP |
-| Security | PIN, photo hashes | Biometric, video hashes, audit log, backup |
+| Security | PIN, photo hashes | Biometric, audit log, backup |
 | Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, splash, shutter blades, other animations |
 | Release | GitHub Actions signed release APK, README | Compatibility, test and licence reports |
 
@@ -160,3 +160,4 @@ Step 1 phone checks:
 - 29 Dec: "Feedback" renamed "Report an issue"; form has Submit only, saves to Supabase table gpscamera_reports (Integrated Dashboard), copied to FEEDBACK.md every 30 min; not yet phone tested.
 - 29 Dec: Report an issue is now a form inside the app with Submit; not yet phone tested.
 - 29 Dec: long press on the preview shows a brightness line (drag up or down); not yet phone tested.
+- 29 Dec: optional photo review (Keep, or Delete and retake; log entry stays) and video hashes added to the CSV export; not yet phone tested.

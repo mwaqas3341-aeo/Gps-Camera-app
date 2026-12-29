@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     internal var live = false // true only after CameraX reports that recording started
     @Volatile internal var capturing = false
     @Volatile internal var burstLeft = 0
+    @Volatile internal var inBurst = false
     internal val shutter by lazy { android.media.MediaActionSound() }
     internal var trackId: String? = null
     internal var exportSource: File? = null
@@ -54,7 +55,9 @@ class MainActivity : ComponentActivity(), LocationListener {
         "EMIS code" to "", "Visit type" to "")
     internal val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) try {
-            contentResolver.openOutputStream(uri)!!.use { it.write((exportSource ?: if (exportVisits) visits else records).readBytes()) }
+            contentResolver.openOutputStream(uri)!!.use { it.write((exportSource ?: if (exportVisits) visits else records).readBytes())
+                val videos = File(filesDir, "video_hashes.csv")
+                if (exportSource == null && !exportVisits && videos.exists()) it.write(("\nvideo,time,sha256\n" + videos.readText()).toByteArray()) }
             toast("File saved")
             openFile(uri)
         } catch (e: Exception) { toast("Export failed: ${e.message}") }
@@ -162,7 +165,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             if (show) it.setColorFilter(orange) else it.clearColorFilter()
         }
         val burstCell = icon(R.drawable.ic_camera, t("Burst 5", "۵ تصاویر"), 46) {
-            if (!capturing && countdown == null) { burstLeft = 4; takePhoto() }
+            if (!capturing && countdown == null) { burstLeft = 4; inBurst = true; takePhoto() }
         }
         val tools = listOf(burstCell, exposureCell, levelCell, flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
@@ -1014,6 +1017,7 @@ Coordinates work without internet. Address and online map need internet.""",
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
         val animBox = general.toggle(t("Animations", "حرکت"), prefs.getBoolean("animations", true))
+        val reviewBox = general.toggle(t("Review photo after capture", "تصویر کے بعد جائزہ"), prefs.getBoolean("review", false))
         val pinOff = security.toggle("Remove PIN", false)
         security.caption("A forgotten PIN cannot be recovered. The PIN locks this app only, not your phone gallery.")
 
@@ -1037,7 +1041,7 @@ Coordinates work without internet. Address and online map need internet.""",
                 text = t("Settings", "ترتیبات"); setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink)); textSize = 19f; gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(barButton(t("Save", "محفوظ")) {
-                prefs.edit().putBoolean("animations", animBox.isChecked).apply()
+                prefs.edit().putBoolean("animations", animBox.isChecked).putBoolean("review", reviewBox.isChecked).apply()
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
                     fields.forEachIndexed { i, f -> putString(f.first, personInputs[i].text.toString().trim()) }
