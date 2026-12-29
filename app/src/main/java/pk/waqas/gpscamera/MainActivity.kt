@@ -136,7 +136,31 @@ class MainActivity : ComponentActivity(), LocationListener {
         val detailsCell = icon(R.drawable.ic_visit, t("Additional notes", "اضافی نوٹس"), 46) { additionalNotes() }
         detailsButton = detailsCell.second
         val switchCell = icon(R.drawable.ic_flip, t("Switch", "کیمرہ بدلیں"), 46) { flip(); spinFx(it) }
-        val tools = listOf(flashCell,
+        val level = LevelView(this).apply { visibility = android.view.View.GONE }
+        val exposureCell = icon(R.drawable.ic_exposure, t("Exposure", "روشنی"), 46) { anchor ->
+            val state = camera.cameraInfo?.exposureState
+            if (state == null || !state.isExposureCompensationSupported) {
+                toast(t("This camera cannot change exposure", "اس کیمرے میں روشنی نہیں بدلتی"))
+                return@icon
+            }
+            val low = state.exposureCompensationRange.lower
+            val high = state.exposureCompensationRange.upper
+            val choices = listOf(low, low / 2, 0, high / 2, high).distinct()
+            val names = mapOf(low to "Darkest", low / 2 to "Darker", 0 to "Normal", high / 2 to "Brighter", high to "Brightest")
+            PopupMenu(this, anchor).apply {
+                choices.forEachIndexed { i, c -> menu.add(0, i, i, names[c]) }
+                setOnMenuItemClickListener {
+                    camera.cameraControl?.setExposureCompensationIndex(choices[it.itemId])
+                    true
+                }
+            }.show()
+        }
+        val levelCell = icon(R.drawable.ic_level, t("Level", "لیول"), 46) {
+            val show = level.visibility != android.view.View.VISIBLE
+            level.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            if (show) it.setColorFilter(orange) else it.clearColorFilter()
+        }
+        val tools = listOf(exposureCell, levelCell, flashCell,
             icon(R.drawable.ic_bulb, t("Torch", "ٹارچ"), 46) {
                 if (camera.cameraInfo?.hasFlashUnit() != true) {
                     toast(t("This camera has no flash", "اس کیمرے میں فلیش نہیں"))
@@ -231,6 +255,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val view = FrameLayout(this).apply {
             addView(preview)
             addView(grid)
+            addView(level)
             addView(zoom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 bottomMargin = (12 * dp).toInt()
             })
