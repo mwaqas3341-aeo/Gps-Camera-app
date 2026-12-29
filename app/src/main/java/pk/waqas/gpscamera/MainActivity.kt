@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         val preview = PreviewView(this)
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
         preview.controller = camera
-        preview.setOnTouchListener { v, e -> touchText(v, e) }
+        previewTouches(preview)
         val dp = resources.displayMetrics.density
         fun icon(image: Int, label: String, size: Int, action: (ImageButton) -> Unit): Pair<LinearLayout, ImageButton> {
             val button = ImageButton(this).apply {
