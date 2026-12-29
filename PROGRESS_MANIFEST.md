@@ -17,13 +17,13 @@ Built = released, not fully phone tested. This table replaces the older module t
 |---|---|---|
 | Camera | Capture, switch, flash, torch, timer, portrait lock, grid, zoom, exposure, level, burst, photo quality and shape | None listed |
 | Video | 480p-1080p, audio, stamp, pause, GPS track | Stamped and plain copy from one recording |
-| Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Template preview, default logo |
+| Stamp | Templates, logo, text, fonts, colours, order, drag and resize | Default logo |
 | Gallery and records | Phone gallery, in-app gallery, visits, before/after, routes | Database |
 | Map | Online and offline map with pins | None listed |
 | Export | CSV, PDF, KMZ, ZIP backup with JSON | None listed |
 | Security | PIN, fingerprint (Android 9+), photo and video hashes, audit log | None listed |
-| Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, splash, shutter blades, other animations |
-| Release | GitHub Actions signed release APK, README | Compatibility, test and licence reports |
+| Design | Themes, Lucide icons, bottom bar, animations | Full Urdu, shutter blades, other animations |
+| Release | GitHub Actions signed release APK, README | Compatibility, test reports |
 
 ## Phone test results (26 Dec 2026)
 - **Tested:** photo saved as original and stamped copy; officer, designation, Markaz, tehsil, district, coordinates, accuracy (4 m), altitude and time correct on the stamp.
@@ -164,10 +164,10 @@ Step 1 phone checks:
 
 ## Still not built (29 Dec 2026)
 - Stamped and plain copy from one video recording
-- Template preview, default logo, splash screen
+- Default logo
 - Database
 - Full Urdu, remaining animations
-- Compatibility, testing and licence reports
+- Compatibility and testing reports
 
 ZIP backup (More menu) and audit log were added on 29 Dec; not yet phone tested. Portrait lock was already in place. v53 onward needs phone testing.
 
@@ -180,3 +180,7 @@ Both built, not yet phone tested.
 - [x] Blue pins for videos on the offline map (start point of each video)
 - [x] "Photos taken near me (500 m)" filter in the in-app gallery
 Both built, not yet phone tested.
+- [x] Stamp template preview in Settings
+- [x] Dark start screen
+- [x] Licence report (LICENSES.md)
+Preview and start screen built, not yet phone tested.

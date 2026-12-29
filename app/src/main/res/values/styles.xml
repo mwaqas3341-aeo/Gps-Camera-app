@@ -9,4 +9,7 @@
 <item name="android:statusBarColor">#121212</item>
 <item name="android:navigationBarColor">#121212</item>
 </style>
+<style name="App.Splash" parent="App">
+<item name="android:windowBackground">@color/splash</item>
+</style>
 </resources>

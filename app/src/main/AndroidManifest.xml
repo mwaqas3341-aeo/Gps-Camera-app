@@ -25,7 +25,7 @@
         <package android:name="com.gallery20"/>
     </queries>
     <application android:label="GPS Camera" android:supportsRtl="true" android:theme="@style/App" android:icon="@drawable/ic_app">
-        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+        <activity android:name=".MainActivity" android:theme="@style/App.Splash" android:exported="true" android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

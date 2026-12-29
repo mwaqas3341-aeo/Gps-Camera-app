@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     internal val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
 
     override fun onCreate(state: Bundle?) {
+        setTheme(R.style.App) // replaces the dark start screen
         super.onCreate(state)
         if (state == null) prefs.edit().remove("project").remove("notes")
             .remove("notes_on_picture").remove("notes_on_stamp").apply()
@@ -1008,6 +1009,7 @@ Coordinates work without internet. Address and online map need internet.""",
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
                 t("Detailed", "تفصیلی"), t("Custom", "اپنی پسند")), prefs.getInt("template", 1))
+        val sample = ImageView(this).apply { adjustViewBounds = true; mark.addView(this, -1, -2) }
         mark.caption(t("Text size", "حروف کا سائز"))
         val sizeBar = SeekBar(this).apply { max = 120; progress = stampPercent() - 50; mark.addView(this, -1, px(48)) }
         var pickedFont = prefs.getInt("stamp_font", 0)
@@ -1034,6 +1036,7 @@ Coordinates work without internet. Address and online map need internet.""",
         template.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
                 custom.visibility = if (position == 3) android.view.View.VISIBLE else android.view.View.GONE
+                sample.setImageBitmap(templatePreview(position))
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
