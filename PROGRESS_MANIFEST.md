@@ -184,3 +184,4 @@ Both built, not yet phone tested.
 - [x] Dark start screen
 - [x] Licence report (LICENSES.md)
 Preview and start screen built, not yet phone tested.
+- [x] Urdu for the Files menu, timer and exposure choices, and stamp/photo settings choices (built, not yet phone tested). Gallery, maps and reports are still English.

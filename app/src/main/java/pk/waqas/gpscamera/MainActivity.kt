@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         timerCell = icon(R.drawable.ic_timer, t("Timer", "ٹائمر") + " Off", 46) { anchor ->
             val choices = listOf(0, 3, 5, 8, 10)
             PopupMenu(this, anchor).apply {
-                choices.forEachIndexed { i, c -> menu.add(0, i, i, if (c == 0) "Off" else "$c seconds") }
+                choices.forEachIndexed { i, c -> menu.add(0, i, i, if (c == 0) t("Off", "بند") else t("$c seconds", "$c سیکنڈ")) }
                 setOnMenuItemClickListener {
                     seconds = choices[it.itemId]
                     label(timerCell, t("Timer", "ٹائمر") + if (seconds == 0) " Off" else " ${seconds}s")
@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             val low = state.exposureCompensationRange.lower
             val high = state.exposureCompensationRange.upper
             val choices = listOf(low, low / 2, 0, high / 2, high).distinct()
-            val names = mapOf(low to "Darkest", low / 2 to "Darker", 0 to "Normal", high / 2 to "Brighter", high to "Brightest")
+            val names = mapOf(low to t("Darkest", "بہت گہرا"), low / 2 to t("Darker", "گہرا"), 0 to t("Normal", "معمول"), high / 2 to t("Brighter", "روشن"), high to t("Brightest", "بہت روشن"))
             PopupMenu(this, anchor).apply {
                 choices.forEachIndexed { i, c -> menu.add(0, i, i, names[c]) }
                 setOnMenuItemClickListener {
@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             icon(R.drawable.ic_map, t("Route", "راستہ"), 46) { open(android.content.Intent(this, RouteActivity::class.java)) },
             icon(R.drawable.ic_export, t("Files", "فائلیں"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf("Export CSV", "PDF report", "KMZ (Google Earth)", "Draw on a photo", "Visits", "Offline map", "Video GPS tracks", "Backup (ZIP)", "Restore backup")
+                    listOf(t("Export CSV", "CSV برآمد کریں"), t("PDF report", "PDF رپورٹ"), t("KMZ (Google Earth)", "KMZ (گوگل ارتھ)"), t("Draw on a photo", "تصویر پر لکیریں"), t("Visits", "دورے"), t("Offline map", "آف لائن نقشہ"), t("Video GPS tracks", "ویڈیو کے GPS راستے"), t("Backup (ZIP)", "بیک اپ (ZIP)"), t("Restore backup", "بیک اپ بحال کریں"))
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
@@ -1019,10 +1019,10 @@ Coordinates work without internet. Address and online map need internet.""",
         mark.caption(t("Text colour", "حروف کا رنگ"))
         mark.addView(colourRow(pickedColour) { pickedColour = it })
         val cornerBox = mark.choice(t("Position", "مقام"),
-            listOf("Bottom left", "Bottom right", "Top left", "Top right"),
+            listOf(t("Bottom left", "نیچے بائیں"), t("Bottom right", "نیچے دائیں"), t("Top left", "اوپر بائیں"), t("Top right", "اوپر دائیں")),
             prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0))
         val logoBox = mark.choice(t("Logo size", "لوگو کا سائز"),
-            listOf("Small", "Medium", "Large"), prefs.getInt("logo_size", 1))
+            listOf(t("Small", "چھوٹا"), t("Medium", "درمیانہ"), t("Large", "بڑا")), prefs.getInt("logo_size", 1))
         mark.caption(t("Background darkness", "پس منظر کی گہرائی"))
         val dimBar = SeekBar(this).apply { max = 100; progress = prefs.getInt("dim", 60); mark.addView(this, -1, px(48)) }
         mark.addView(Button(this).apply {
@@ -1048,9 +1048,9 @@ Coordinates work without internet. Address and online map need internet.""",
         media.addView(Button(this).apply {
             text = t("Choose gallery app", "گیلری ایپ منتخب کریں"); setOnClickListener { chooseGallery() }
         })
-        val jpegBox = media.choice("Stamped photo quality",
-            listOf("100 (largest)", "95 (recommended)", "85", "70 (small files)"), prefs.getInt("jpeg", 1))
-        val ratioBox = media.choice("Photo shape", listOf("4:3", "16:9"), prefs.getInt("ratio", 0))
+        val jpegBox = media.choice(t("Stamped photo quality", "مہر والی تصویر کا معیار"),
+            listOf(t("100 (largest)", "100 (سب سے بڑی)"), t("95 (recommended)", "95 (بہتر)"), "85", t("70 (small files)", "70 (چھوٹی فائل)")), prefs.getInt("jpeg", 1))
+        val ratioBox = media.choice(t("Photo shape", "تصویر کی شکل"), listOf("4:3", "16:9"), prefs.getInt("ratio", 0))
         val speedBox = media.choice("Capture mode", listOf("Best quality", "Fast"), prefs.getInt("speed", 0))
         val qualityBox = media.choice(t("Video quality", "ویڈیو کا معیار"),
             listOf("480p (small files)", "720p", "1080p (large files)"), prefs.getInt("quality", 1))
