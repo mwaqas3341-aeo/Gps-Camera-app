@@ -47,7 +47,7 @@ class VisitsActivity : ComponentActivity() {
                 text = "$label\n${entry?.get(1)}\n${entry?.getOrNull(4)}, ${entry?.getOrNull(5)}"; textSize = 11f
             })
             val picture = photo("${id}_stamped")
-            column.addView(if (picture == null) TextView(this).apply { text = "Photo not found" }
+            column.addView(if (picture == null) TextView(this).apply { text = tr("Photo not found") }
                 else ImageView(this).apply { setImageBitmap(picture); adjustViewBounds = true })
             row.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
         }

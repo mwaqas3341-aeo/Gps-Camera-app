@@ -26,13 +26,13 @@ class ReportActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        if (Records.load(this).isEmpty()) { toast("No photo records yet"); finish(); return }
+        if (Records.load(this).isEmpty()) { toast(tr("No photo records yet")); finish(); return }
         if (state == null) if (pdf) pdfSave.launch("gps_camera_report.pdf") else kmzSave.launch("gps_camera_places.kmz")
     }
 
     private fun save(uri: Uri?) {
         if (uri == null) return finish()
-        toast("Creating file…")
+        toast(tr("Creating file…"))
         thread {
             var ok = false
             try {
@@ -43,7 +43,7 @@ class ReportActivity : ComponentActivity() {
                 if (ok) try {
                     startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (e: Exception) { toast("Saved, but no app can open it") }
+                } catch (e: Exception) { toast(tr("Saved, but no app can open it")) }
                 finish()
             }
         }

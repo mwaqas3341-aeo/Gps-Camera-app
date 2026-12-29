@@ -42,8 +42,8 @@ class RouteActivity : ComponentActivity() {
     private fun list() {
         page.removeAllViews()
         val active = prefs.getString("active", null)
-        if (active == null) button("Start route") { start() }
-        else button("Stop route") {
+        if (active == null) button(tr("Start route")) { start() }
+        else button(tr("Stop route")) {
             prefs.edit().remove("active").apply()
             stopService(Intent(this, RouteService::class.java))
             list()
@@ -63,7 +63,7 @@ class RouteActivity : ComponentActivity() {
 
     private fun start() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-            return toast("Allow precise location first")
+            return toast(tr("Allow precise location first"))
         if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) else begin()
     }
 
@@ -84,10 +84,10 @@ class RouteActivity : ComponentActivity() {
             "Stop ${i + 1}: ${time.format(Date(s.from))} to ${time.format(Date(s.to))} (${(s.to - s.from) / 60000} min)"
         }
         page.removeAllViews()
-        button("Back") { list() }
-        button("Export CSV") { exporting = name; export.launch("$name.csv") }
-        button("Delete route") {
-            if (name == prefs.getString("active", null)) toast("Stop the route first")
+        button(tr("Back")) { list() }
+        button(tr("Export CSV")) { exporting = name; export.launch("$name.csv") }
+        button(tr("Delete route")) {
+            if (name == prefs.getString("active", null)) toast(tr("Stop the route first"))
             else AlertDialog.Builder(this).setTitle("Delete this route?")
                 .setPositiveButton("Delete") { _, _ -> Routes.file(this, name).delete(); list() }
                 .setNegativeButton("Cancel", null).show()
@@ -131,7 +131,7 @@ map.fitBounds(path.getBounds(),{maxZoom:17,padding:[20,20]});</script>"""
             points.forEach { rows.append("point,${full.format(Date(it.time))},,,${it.lat},${it.lon}\n") }
             contentResolver.openOutputStream(uri)!!.use { it.write(rows.toString().toByteArray()) }
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/csv").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        } catch (e: android.content.ActivityNotFoundException) { toast("Saved, but no app can open CSV") }
+        } catch (e: android.content.ActivityNotFoundException) { toast(tr("Saved, but no app can open CSV")) }
         catch (e: Exception) { toast("Export failed: ${e.message}") }
     }
 

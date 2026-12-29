@@ -45,7 +45,7 @@ internal fun MainActivity.count(left: Int) {
 }
 
 internal fun MainActivity.start() {
-    if (!granted(CAMERA)) return toast("Camera permission is needed")
+    if (!granted(CAMERA)) return toast(tr("Camera permission is needed"))
     camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE)
     camera.imageCaptureMode = if (prefs.getInt("speed", 0) == 1) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
         else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
@@ -113,7 +113,7 @@ internal fun MainActivity.place(v: ContentValues, folder: String) {
 internal fun MainActivity.canSave() = Build.VERSION.SDK_INT >= 29 || granted(WRITE_EXTERNAL_STORAGE)
 
 internal fun MainActivity.takePhoto() {
-    if (effect == null || !canSave()) return toast("Camera or storage is not ready")
+    if (effect == null || !canSave()) return toast(tr("Camera or storage is not ready"))
     val l = fix?.let { Location(it) }
     val at = Date()
     val visit = activeVisit()
@@ -129,7 +129,7 @@ internal fun MainActivity.takePhoto() {
             flashFx()
             try { save(image, l, at, visit, mark) }
             catch (e: Exception) { toast("Photo failed: ${e.message}") }
-            catch (e: OutOfMemoryError) { toast("Not enough memory to stamp the photo") }
+            catch (e: OutOfMemoryError) { toast(tr("Not enough memory to stamp the photo")) }
             finally {
                 image.close(); capturing = false
                 runOnUiThread { if (burstLeft > 0 && !isFinishing) { burstLeft--; takePhoto() } }

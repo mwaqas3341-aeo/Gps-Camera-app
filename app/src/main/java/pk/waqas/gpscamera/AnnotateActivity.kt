@@ -71,7 +71,7 @@ class AnnotateActivity : ComponentActivity() {
             }
             if (turn != 0) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(turn.toFloat()) }, true)
             picture = b; marks.clear(); board.invalidate()
-        } catch (e: Throwable) { toast("Cannot open this picture") }
+        } catch (e: Throwable) { toast(tr("Cannot open this picture")) }
     }
 
     private fun draw(c: Canvas, size: Float) {
@@ -135,7 +135,7 @@ class AnnotateActivity : ComponentActivity() {
     }
 
     private fun save() {
-        val b = picture ?: return toast("Open a photo first")
+        val b = picture ?: return toast(tr("Open a photo first"))
         try {
             val copy = b.copy(Bitmap.Config.ARGB_8888, true)
             draw(Canvas(copy), minOf(b.width, b.height).toFloat())
@@ -151,7 +151,7 @@ class AnnotateActivity : ComponentActivity() {
             }
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
             contentResolver.openOutputStream(uri)!!.use { copy.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-            toast("Saved as a new copy")
+            toast(tr("Saved as a new copy"))
         } catch (e: Throwable) { toast("Save failed: ${e.message}") }
     }
 

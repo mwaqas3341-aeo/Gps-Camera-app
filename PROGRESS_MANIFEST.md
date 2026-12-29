@@ -193,3 +193,11 @@ Urdu for gallery, maps and reports is left until the end, as requested.
 - [x] App icon (lens pin) and default stamp logo (viewfinder); logo fills stamp height; position: in stamp left/right, any corner, or none; upload size hint. Built, not yet phone tested.
 - [x] APK is now GPSCamera.apk and releases are titled GPS Camera. GeoProofPro.apk is still attached so older installs can update.
 - [x] Save folder renamed to GPS Camera (Pictures and Movies). Older files stay in GeoProof.
+
+## Status (29 Dec 2026, after v70)
+- [x] Developer phone test of v70: reported everything OK (see TESTING.md)
+- [x] Remaining labels and messages translated to Urdu (not yet tested)
+- [x] Testing report (TESTING.md)
+- Stamp logo stays left of the text by default
+- Not planned for now: database, plain video copy. Reports stay in English.
+- Open: Android 5-9 testing

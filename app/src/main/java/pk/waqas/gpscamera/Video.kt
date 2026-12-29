@@ -27,7 +27,7 @@ import java.util.concurrent.Executors
 @SuppressLint("MissingPermission")
 internal fun MainActivity.toggleVideo() {
     recording?.let { it.stop(); return }
-    if (effect == null || !canSave()) return toast("Camera or storage is not ready")
+    if (effect == null || !canSave()) return toast(tr("Camera or storage is not ready"))
     val v = values("video/mp4", "Movies")
     val started = Date()
     val startFix = fix?.let { Location(it) }

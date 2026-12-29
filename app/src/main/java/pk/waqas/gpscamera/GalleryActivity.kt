@@ -44,7 +44,7 @@ class GalleryActivity : ComponentActivity() {
         }
         empty = TextView(this).apply { text = tr("Nothing here yet"); gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
         val box = EditText(this).apply {
-            hint = "Search: site, reference, visit, date (yyyymmdd)"; setSingleLine()
+            hint = tr("Search: site, reference, visit, date (yyyymmdd)"); setSingleLine()
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun afterTextChanged(e: android.text.Editable) { search = e.toString().trim(); show() }
                 override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}

@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             contentResolver.openOutputStream(uri)!!.use { it.write((exportSource ?: if (exportVisits) visits else records).readBytes())
                 val videos = File(filesDir, "video_hashes.csv")
                 if (exportSource == null && !exportVisits && videos.exists()) it.write(("\nvideo,time,sha256\n" + videos.readText()).toByteArray()) }
-            toast("File saved")
+            toast(tr("File saved"))
             openFile(uri)
         } catch (e: Exception) { toast("Export failed: ${e.message}") }
     }
@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                             0 -> exportCsv(false)
                             6 -> {
                                 val tracks = File(filesDir, "video_tracks.csv")
-                                if (!tracks.exists()) toast("No video tracks yet")
+                                if (!tracks.exists()) toast(tr("No video tracks yet"))
                                 else { exportSource = tracks; export.launch("gps_video_tracks.csv") }
                             }
                             4 -> visitMenu()
@@ -492,7 +492,7 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     internal fun open(intent: android.content.Intent) {
-        try { startActivity(intent) } catch (e: Exception) { toast("No app can open this") }
+        try { startActivity(intent) } catch (e: Exception) { toast(tr("No app can open this")) }
     }
 
     internal lateinit var galleryButton: ImageButton
@@ -591,7 +591,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             } catch (e: Exception) { null }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                if (latest == null) { if (asked) toast("Could not check. Check your internet.") }
+                if (latest == null) { if (asked) toast(tr("Could not check. Check your internet.")) }
                 else if (latest <= installed) { if (asked) toast("You have the newest version ($installed)") }
                 else android.app.AlertDialog.Builder(this)
                     .setTitle("Update available")
@@ -600,7 +600,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                         try {
                             startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                                 android.net.Uri.parse("$repo/download/GPSCamera.apk")))
-                        } catch (e: Exception) { toast("No browser found") }
+                        } catch (e: Exception) { toast(tr("No browser found")) }
                     }.setNegativeButton("Later", null).show()
             }
         }
@@ -615,7 +615,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                 return
             } catch (e: android.content.ActivityNotFoundException) { }
         }
-        toast("File saved, but no app can open CSV")
+        toast(tr("File saved, but no app can open CSV"))
     }
 
     internal fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
@@ -709,7 +709,7 @@ Coordinates work without internet. Address and online map need internet.""",
         }
         val name = input("Your name", detail(0))
         val company = input("Organisation or company", org())
-        box.addView(Button(this).apply { text = "Add logo"; setOnClickListener { pickLogo.launch("image/*") } })
+        box.addView(Button(this).apply { text = tr("Add logo"); setOnClickListener { pickLogo.launch("image/*") } })
         android.app.AlertDialog.Builder(this).setTitle("Set up GPS Camera (all optional)")
             .setView(ScrollView(this).apply { addView(box) }).setCancelable(false)
             .setPositiveButton("Start") { _, _ ->
@@ -1129,7 +1129,7 @@ Coordinates work without internet. Address and online map need internet.""",
                     val newPin = pinInput.text.toString()
                     if (pinOff.isChecked) remove("pin")
                     else if (newPin.length >= 4) { putString("pin", hash(newPin.toByteArray())); unlocked = true }
-                    else if (newPin.isNotEmpty()) toast("PIN not saved: use 4 or more digits")
+                    else if (newPin.isNotEmpty()) toast(tr("PIN not saved: use 4 or more digits"))
                     putInt("format", formatBox.selectedItemPosition)
                     putBoolean("name_project", nameProject.isChecked)
                     putBoolean("name_ref", nameRef.isChecked)
@@ -1170,7 +1170,7 @@ Coordinates work without internet. Address and online map need internet.""",
         audit(if (visitLog) "export visits" else "export records")
         exportVisits = visitLog
         exportSource = null
-        if (!(if (visitLog) visits else records).exists()) return toast("Nothing to export yet")
+        if (!(if (visitLog) visits else records).exists()) return toast(tr("Nothing to export yet"))
         export.launch(if (visitLog) "geoproof_visits.csv" else "geoproof_records.csv")
     }
 
