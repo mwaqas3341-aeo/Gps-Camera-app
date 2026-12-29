@@ -359,7 +359,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                         setImageResource(image); imageTintList = android.content.res.ColorStateList.valueOf(color)
                     }, (24 * dp).toInt(), (24 * dp).toInt())
                     addView(TextView(this@MainActivity).apply { text = name; textSize = 12f; setTextColor(color) }, -2, -2)
-                    setOnClickListener { action() }
+                    setOnClickListener { tabFx(this, image, action) }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }
             tab(R.drawable.ic_camera, t("Camera", "کیمرہ"), true) {}

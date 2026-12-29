@@ -123,6 +123,7 @@ internal fun MainActivity.takePhoto() {
     if (prefs.getBoolean("sound", true)) shutter.play(android.media.MediaActionSound.SHUTTER_CLICK)
     window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     capturing = true
+    irisFx()
     camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
         override fun onCaptureSuccess(image: ImageProxy) {
             flashFx()

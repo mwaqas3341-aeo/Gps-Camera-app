@@ -167,7 +167,7 @@ Step 1 phone checks:
 - Default logo
 - Database
 - Full Urdu, remaining animations
-- Compatibility and testing reports
+- Testing report
 
 ZIP backup (More menu) and audit log were added on 29 Dec; not yet phone tested. Portrait lock was already in place. v53 onward needs phone testing.
 
@@ -185,3 +185,6 @@ Both built, not yet phone tested.
 - [x] Licence report (LICENSES.md)
 Preview and start screen built, not yet phone tested.
 - [x] Urdu for the Files menu, timer and exposure choices, and stamp/photo settings choices (built, not yet phone tested). Gallery, maps and reports are still English.
+- [x] Shutter iris and tab icon animations (built, not yet phone tested)
+- [x] Compatibility report (COMPATIBILITY.md)
+Urdu for gallery, maps and reports is left until the end, as requested.
