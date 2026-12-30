@@ -212,3 +212,4 @@ Rule: every change updates this manifest and README.md in the same commit.
 - [x] Stamp a gallery photo, with editable coordinates and time. Stamp is always marked ADDED LATER. Built, not yet phone tested.
 - [ ] Stamp a gallery video (needs video re-encoding)
 - Live camera location and time are not editable.
+- [x] Live location, Time now and Stamp photo buttons on the camera screen. "Added later" mark removed for unchanged photo data; a mark stays when the user sets place or time. Built, not yet phone tested.

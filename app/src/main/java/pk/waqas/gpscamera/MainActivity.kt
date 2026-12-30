@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity(), LocationListener {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) stampOld(uri)
     }
+    @Volatile internal var pickedPlace: Location? = null
+    @Volatile internal var pickedTime: java.util.Date? = null
     internal val visits by lazy { File(filesDir, "visits.csv") }
     internal var exportVisits = false
     internal val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
@@ -208,7 +210,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             icon(R.drawable.ic_map, t("Route mapping", "راستہ میپنگ"), 46) { routeMenu(it) },
             icon(R.drawable.ic_export, t("Files", "فائلیں"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf(t("Export CSV", "CSV برآمد کریں"), t("PDF report", "PDF رپورٹ"), t("KMZ (Google Earth)", "KMZ (گوگل ارتھ)"), t("Draw on a photo", "تصویر پر لکیریں"), t("Visits", "دورے"), t("Offline map", "آف لائن نقشہ"), t("Video GPS tracks", "ویڈیو کے GPS راستے"), t("Backup (ZIP)", "بیک اپ (ZIP)"), t("Restore backup", "بیک اپ بحال کریں"), t("Stamp a gallery photo", "گیلری کی تصویر پر مہر"))
+                    listOf(t("Export CSV", "CSV برآمد کریں"), t("PDF report", "PDF رپورٹ"), t("KMZ (Google Earth)", "KMZ (گوگل ارتھ)"), t("Draw on a photo", "تصویر پر لکیریں"), t("Visits", "دورے"), t("Offline map", "آف لائن نقشہ"), t("Video GPS tracks", "ویڈیو کے GPS راستے"), t("Backup (ZIP)", "بیک اپ (ZIP)"), t("Restore backup", "بیک اپ بحال کریں"))
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
@@ -385,6 +387,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(status)
             previewArea = view
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(pickRow())
             addView(capture)
             addView(nav)
         })

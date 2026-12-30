@@ -88,7 +88,12 @@ internal fun MainActivity.wrap(paint: Paint, text: String, room: Float): List<St
 
 // Changes show on the live preview while the sliders move
 
-internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, l: Location? = fix, at: Date = Date(), manual: String? = null) {
+internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, live: Location? = fix, now: Date = Date(), given: String? = null) {
+    // A place or time chosen on the camera screen replaces the live one, and the stamp says so
+    val own = given == null
+    val l = if (own) pickedPlace ?: live else live
+    val at = if (own) pickedTime ?: now else now
+    val manual = given ?: if (pickedPlace != null || pickedTime != null) "Location/time set by user" else null
     drawNote(c, w, h)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.typeface = font("stamp_font", false)
@@ -121,7 +126,7 @@ internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, l: Location? = fi
         lines += "$title: $value"
     }
     flush("notes")
-    if (manual != null) {
+    if (!own || pickedPlace != null) {
         // Added afterwards: no live accuracy, direction or GPS warnings to show
         if (l != null) lines += coordinates(l)
         flush("coords", "Location")
@@ -154,7 +159,7 @@ internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, l: Location? = fi
     if (on(items[7])) lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
     flush("date", "Date")
     order().forEach { key -> groups[key]?.let { lines += it } }
-    if (manual != null) lines += manual // always shown, so it cannot pass as a live capture
+    if (!manual.isNullOrEmpty()) lines += manual // shown whenever a person set the place or time
     if (lines.isEmpty()) return
     var size = minOf(w, h) / 34f * stampPercent() / 100f
     val place = prefs.getInt("logo_pos", 0)

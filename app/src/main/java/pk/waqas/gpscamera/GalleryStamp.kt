@@ -43,8 +43,8 @@ internal fun MainActivity.stampOld(uri: Uri) {
     val lonBox = field(t("Longitude", "طول بلد"), lon)
     val timeBox = field(t("Date and time (dd-mm-yyyy hh:mm)", "تاریخ اور وقت (dd-mm-yyyy hh:mm)"), time)
     form.addView(TextView(this).apply {
-        text = t("The stamp will say it was added later, and whether you edited these.",
-            "مہر پر لکھا ہوگا کہ یہ بعد میں لگائی گئی، اور آیا آپ نے اندراج بدلا۔")
+        text = t("If you change these, the stamp will say they were set by you.",
+            "اگر آپ اندراج بدلیں گے تو مہر پر لکھا ہوگا۔")
     })
     val dialog = AlertDialog.Builder(this).setTitle(t("Stamp a gallery photo", "گیلری کی تصویر پر مہر"))
         .setView(android.widget.ScrollView(this).apply { addView(form) })
@@ -61,7 +61,7 @@ internal fun MainActivity.stampOld(uri: Uri) {
             toast(t("Check the location and time", "مقام اور وقت چیک کریں")); return@setOnClickListener
         }
         val edited = a != lat || b != lon || typed != time
-        val note = if (edited) "ADDED LATER - location/time entered by user" else "ADDED LATER - from photo file data"
+        val note = if (edited) "Location/time set by user" else "" // unchanged data from the photo itself needs no mark
         dialog.dismiss()
         Thread { saveStamped(uri, turn, place, at, note) }.start()
     }
@@ -81,7 +81,7 @@ private fun MainActivity.saveStamped(uri: Uri, turn: Float, place: Location?, at
         val out = ByteArrayOutputStream()
         copy.compress(Bitmap.CompressFormat.JPEG, 92, out)
         write("GP_${System.currentTimeMillis()}_stamped.jpg", "Pictures", out.toByteArray())
-        audit("$note: stamped a gallery photo")
+        audit(if (note.isEmpty()) "stamped a gallery photo" else "stamped a gallery photo, values entered by user")
         toast(t("Stamped copy saved", "مہر والی نقل محفوظ ہو گئی"))
     } catch (e: Throwable) { toast("Could not stamp: ${e.message}") }
 }
