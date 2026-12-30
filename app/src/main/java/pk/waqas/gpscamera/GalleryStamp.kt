@@ -62,7 +62,7 @@ internal fun MainActivity.stampOld(uri: Uri) {
         TimePickerDialog(this, { _, h, m -> when_.set(Calendar.HOUR_OF_DAY, h); when_.set(Calendar.MINUTE, m); showWhen() },
             when_.get(Calendar.HOUR_OF_DAY), when_.get(Calendar.MINUTE), false).show()
     }
-    form.addView(TextView(context).apply { text = t("Date and time", "تاریخ اور وقت") })
+    form.addView(TextView(this).apply { text = t("Date and time", "تاریخ اور وقت") })
     val timeRow = LinearLayout(this).also {
         it.addView(date, LinearLayout.LayoutParams(0, -2, 1f))
         it.addView(clock, LinearLayout.LayoutParams(0, -2, 1f))
