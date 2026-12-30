@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     internal lateinit var camera: LifecycleCameraController
     internal lateinit var videoButton: ImageButton
+    private var lastUpdateCheck = 0L
     internal var torchButton: ImageButton? = null
     internal val orange = 0xFFFF8A00.toInt()
     internal var recording: Recording? = null
@@ -402,7 +403,6 @@ class MainActivity : ComponentActivity(), LocationListener {
         val wanted = mutableListOf(CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT <= 28) wanted += WRITE_EXTERNAL_STORAGE
         ask.launch(wanted.toTypedArray())
-        checkUpdate()
         if (!prefs.getBoolean("setup_done", false) && org().isEmpty() && detail(0).isEmpty()) firstStart()
     }
 
@@ -590,6 +590,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     // Reads the newest version from the release page's redirect, which has no hourly API limit
     internal fun checkUpdate(asked: Boolean = false) {
+        lastUpdateCheck = System.currentTimeMillis()
         val repo = "https://github.com/mwaqas3341-aeo/Gps-Camera-app/releases/latest"
         @Suppress("DEPRECATION") val installed = packageManager.getPackageInfo(packageName, 0).versionCode
         kotlin.concurrent.thread {
@@ -1221,6 +1222,8 @@ Coordinates work without internet. Address and online map need internet.""",
     @SuppressLint("MissingPermission")
     override fun onResume() {
         super.onResume()
+        // Re-check for a newer release when the app comes back to the foreground, at most hourly
+        if (System.currentTimeMillis() - lastUpdateCheck > 3_600_000) checkUpdate()
         lockIfNeeded()
         status.post(ticker)
         showLast()
