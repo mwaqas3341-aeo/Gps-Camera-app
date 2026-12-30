@@ -32,7 +32,7 @@ internal fun MainActivity.pickRow(): View {
         }
     }.also {
         it.background = GradientDrawable().apply {
-            setColor(ContextCompat.getColor(this@MainActivity, R.color.chrome_strong))
+            setColor(ContextCompat.getColor(this@pickRow, R.color.chrome_strong))
             cornerRadius = dp(20).toFloat()
         }
     }
@@ -176,8 +176,8 @@ internal fun lightControls(view: View) {
     if (view is Button || view is EditText) {
         fun shape(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = (12 * dp).toFloat() }
         view.background = InsetDrawable(StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), shape(brandColor()))
-            addState(intArrayOf(), shape(cardColor()))
+            addState(intArrayOf(android.R.attr.state_selected), shape(ctx.brandColor()))
+            addState(intArrayOf(), shape(ctx.cardColor()))
         }, (3 * dp).toInt())
         view.minimumHeight = (52 * dp).toInt()
         val side = (12 * dp).toInt()
@@ -185,8 +185,8 @@ internal fun lightControls(view: View) {
         if (view is Button) view.isAllCaps = false
     }
     if (view is TextView) {
-        view.setTextColor(if (view is Button || view is EditText) inkColor() else Color.WHITE)
-        if (view is EditText) view.setHintTextColor(mutedColor())
+        view.setTextColor(if (view is Button || view is EditText) ctx.inkColor() else Color.WHITE)
+        if (view is EditText) view.setHintTextColor(ctx.mutedColor())
     }
     if (view is android.view.ViewGroup) for (i in 0 until view.childCount) lightControls(view.getChildAt(i))
 }

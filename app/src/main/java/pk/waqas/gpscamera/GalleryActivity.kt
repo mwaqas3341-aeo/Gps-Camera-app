@@ -5,6 +5,7 @@ import android.app.Dialog
 import android.content.ContentUris
 import android.content.Intent
 import android.graphics.*
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -58,7 +59,7 @@ class GalleryActivity : ComponentActivity() {
         val shareAll = ghostButton(tr("Share all shown")) { shareShown() }
         grid = GridView(this).apply {
             numColumns = 3; horizontalSpacing = 4; verticalSpacing = 4
-            padding = dp(8)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnItemClickListener { _, _, i, _ -> view(shown[i]) }
             setOnItemLongClickListener { _, _, i, _ -> favourite(shown[i]); true }
         }

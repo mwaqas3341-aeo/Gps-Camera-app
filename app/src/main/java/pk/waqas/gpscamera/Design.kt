@@ -28,115 +28,143 @@ internal fun Context.dotColor(res: Int) = ContextCompat.getColor(this, res)
 internal fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
 // Rounded surface used for cards and grouped controls
-internal fun Context.cardBackground(radiusDp: Int = 14, fill: Int = R.color.card): GradientDrawable =
-    GradientDrawable().apply {
-        setColor(ContextCompat.getColor(this, fill))
-        cornerRadius = dp(radiusDp).toFloat()
+internal fun Context.cardBackground(radiusDp: Int = 14, fill: Int = R.color.card): GradientDrawable {
+    val ctx = this
+    return GradientDrawable().apply {
+        setColor(ContextCompat.getColor(ctx, fill))
+        cornerRadius = ctx.dp(radiusDp).toFloat()
     }
+}
 
 // Fills and strokes a drawable with theme colors
-internal fun Context.outlineBackground(radiusDp: Int = 12): GradientDrawable =
-    GradientDrawable().apply {
-        setColor(ContextCompat.getColor(this, R.color.card))
-        setStroke(dp(1), outlineColor())
-        cornerRadius = dp(radiusDp).toFloat()
+internal fun Context.outlineBackground(radiusDp: Int = 12): GradientDrawable {
+    val ctx = this
+    return GradientDrawable().apply {
+        setColor(ContextCompat.getColor(ctx, R.color.card))
+        setStroke(ctx.dp(1), ContextCompat.getColor(ctx, R.color.outline))
+        cornerRadius = ctx.dp(radiusDp).toFloat()
     }
+}
 
 // A filled, tinted button with rounded corners and a press state
-internal fun Context.primaryButton(text: String, action: () -> Unit): Button =
-    Button(this).apply {
+internal fun Context.primaryButton(text: String, action: () -> Unit): Button {
+    val ctx = this
+    return Button(ctx).apply {
         this.text = text
-        setTextColor(onBrandColor())
+        setTextColor(ctx.onBrandColor())
         setTextSize(15f)
-        setPadding(dp(20), dp(14), dp(20), dp(14))
-        minimumHeight = dp(48)
+        setPadding(ctx.dp(20), ctx.dp(14), ctx.dp(20), ctx.dp(14))
+        minimumHeight = ctx.dp(48)
         isAllCaps = false
         background = GradientDrawable().apply {
-            setColor(brandColor())
-            cornerRadius = dp(12).toFloat()
+            setColor(ctx.brandColor())
+            cornerRadius = ctx.dp(12).toFloat()
         }
         setOnClickListener { action() }
     }
+}
 
 // A subtle, outlined button for secondary actions
-internal fun Context.ghostButton(text: String, action: () -> Unit): Button =
-    Button(this).apply {
+internal fun Context.ghostButton(text: String, action: () -> Unit): Button {
+    val ctx = this
+    return Button(ctx).apply {
         this.text = text
-        setTextColor(inkColor())
+        setTextColor(ctx.inkColor())
         setTextSize(15f)
-        setPadding(dp(20), dp(14), dp(20), dp(14))
-        minimumHeight = dp(48)
+        setPadding(ctx.dp(20), ctx.dp(14), ctx.dp(20), ctx.dp(14))
+        minimumHeight = ctx.dp(48)
         isAllCaps = false
-        background = outlineBackground(12)
+        background = ctx.outlineBackground(12)
         setOnClickListener { action() }
     }
+}
 
 // A borderless text button, used in headers and dialogs
-internal fun Context.textButton(text: String, color: Int = R.color.brand, action: () -> Unit): Button =
-    Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+internal fun Context.textButton(text: String, color: Int = R.color.brand, action: () -> Unit): Button {
+    val ctx = this
+    return Button(ctx, null, android.R.attr.borderlessButtonStyle).apply {
         this.text = text
-        setTextColor(ContextCompat.getColor(this@textButton, color))
+        setTextColor(ContextCompat.getColor(ctx, color))
         setTextSize(15f)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        setPadding(ctx.dp(12), ctx.dp(10), ctx.dp(12), ctx.dp(10))
         isAllCaps = false
         setOnClickListener { action() }
     }
+}
 
 // Section heading used across settings-style screens
-internal fun Context.sectionHeader(text: String): TextView = TextView(this).apply {
-    this.text = text
-    setTextColor(brandColor())
-    setTypeface(typeface, android.graphics.Typeface.BOLD)
-    setTextSize(13f)
-    setPadding(dp(8), dp(18), dp(8), dp(6))
+internal fun Context.sectionHeader(text: String): TextView {
+    val ctx = this
+    return TextView(ctx).apply {
+        this.text = text
+        setTextColor(ctx.brandColor())
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextSize(13f)
+        setPadding(ctx.dp(8), ctx.dp(18), ctx.dp(8), ctx.dp(6))
+    }
 }
 
 // A muted helper line under a heading or above a control
-internal fun Context.caption(text: String): TextView = TextView(this).apply {
-    this.text = text
-    setTextColor(mutedColor())
-    setTextSize(12f)
-    setPadding(dp(4), dp(8), 0, 0)
+internal fun Context.caption(text: String): TextView {
+    val ctx = this
+    return TextView(ctx).apply {
+        this.text = text
+        setTextColor(ctx.mutedColor())
+        setTextSize(12f)
+        setPadding(ctx.dp(4), ctx.dp(8), 0, 0)
+    }
 }
 
 // Divider line between rows in a card
-internal fun Context.divider(): View = View(this).apply {
-    setBackgroundColor(outlineColor())
-    layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) }
+internal fun Context.divider(): View {
+    val ctx = this
+    return View(ctx).apply {
+        setBackgroundColor(ctx.outlineColor())
+        layoutParams = LinearLayout.LayoutParams(-1, ctx.dp(1)).apply {
+            topMargin = ctx.dp(8); bottomMargin = ctx.dp(8)
+        }
+    }
 }
 
 // Pressable chip with a selected (brand) and unselected state
-internal fun Context.chip(text: String, selected: Boolean = false, action: () -> Unit): Button =
-    Button(this).apply {
+internal fun Context.chip(text: String, selected: Boolean = false, action: () -> Unit): Button {
+    val ctx = this
+    return Button(ctx).apply {
         this.text = text
         isAllCaps = false
         setTextSize(14f)
-        setPadding(dp(18), dp(12), dp(18), dp(12))
-        minimumHeight = dp(44)
+        setPadding(ctx.dp(18), ctx.dp(12), ctx.dp(18), ctx.dp(12))
+        minimumHeight = ctx.dp(44)
         background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), brandBackground(12))
-            addState(intArrayOf(), outlineBackground(12))
+            addState(intArrayOf(android.R.attr.state_selected), ctx.brandBackground(12))
+            addState(intArrayOf(), ctx.outlineBackground(12))
         }
-        setTextColor(ContextCompat.getColor(this@chip, if (selected) R.color.on_brand else R.color.ink))
+        setTextColor(ContextCompat.getColor(ctx, if (selected) R.color.on_brand else R.color.ink))
         isSelected = selected
         setOnClickListener { action() }
     }
+}
 
-private fun Context.brandBackground(radiusDp: Int): GradientDrawable =
-    GradientDrawable().apply {
-        setColor(brandColor())
-        cornerRadius = dp(radiusDp).toFloat()
+private fun Context.brandBackground(radiusDp: Int): GradientDrawable {
+    val ctx = this
+    return GradientDrawable().apply {
+        setColor(ctx.brandColor())
+        cornerRadius = ctx.dp(radiusDp).toFloat()
     }
+}
 
 // Resolves the platform ripple/selectable background so taps feel native
 internal fun Context.selectableBackground(): Int {
     val tv = TypedValue()
-    return theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) ?.let { tv.resourceId } ?: 0
+    return theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)?.let { tv.resourceId } ?: 0
 }
 
-internal fun Context.inkText(size: Float = 15f) = TextView(this).apply {
-    setTextColor(inkColor())
-    setTextSize(size)
+internal fun Context.inkText(size: Float = 15f): TextView {
+    val ctx = this
+    return TextView(ctx).apply {
+        setTextColor(ctx.inkColor())
+        setTextSize(size)
+    }
 }
 
 // Converts a color int to a translucent version (alpha 0..255)
