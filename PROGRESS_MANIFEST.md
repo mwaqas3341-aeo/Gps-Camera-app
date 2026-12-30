@@ -229,3 +229,4 @@ Open
 - [x] Stamp screen: location boxes now use the same light look as the date and time buttons; headings readable. Built, not yet phone tested.
 - [x] Stamp a gallery photo: date and time are now picked with the calendar and clock dialogs instead of being typed. Built, not yet phone tested.
 - [x] Professional UI/UX refresh: shared design system (colours, rounded surfaces, buttons, section cards, status colours) applied across the camera screen, settings, stamp screen, gallery, map, route, visits, offline map and annotate screens, in light and dark themes. Built, not yet phone tested.
+- [x] Capture review screen: every photo opens a Share / Keep / Delete-and-retake dialog after capture. Live watermark preview: the settings stamp preview now updates live when logo size, position, text size, colour, template, background darkness, captions or field toggles change. Built, not yet phone tested.

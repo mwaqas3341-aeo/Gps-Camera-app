@@ -1055,15 +1055,17 @@ Coordinates work without internet. Address and online map need internet.""",
         val template = mark.choice(t("Template", "سانچہ"),
             listOf(t("Standard", "سادہ"), t("Professional", "پیشہ ورانہ"),
                 t("Detailed", "تفصیلی"), t("Custom", "اپنی پسند")), prefs.getInt("template", 1))
+        mark.caption(t("Stamp preview", "مہر کی پیش کش"))
         val sample = ImageView(this).apply { adjustViewBounds = true; mark.addView(this, -1, -2) }
         mark.caption(t("Text size", "حروف کا سائز"))
         val sizeBar = SeekBar(this).apply { max = 120; progress = stampPercent() - 50; mark.addView(this, -1, px(48)) }
         var pickedFont = prefs.getInt("stamp_font", 0)
         var pickedColour = prefs.getInt("stamp_rgb", Color.WHITE)
+        var renderPreview: () -> Unit = {}
         mark.caption(t("Font", "فونٹ"))
-        mark.addView(fontRow(pickedFont) { pickedFont = it })
+        mark.addView(fontRow(pickedFont) { pickedFont = it; renderPreview() })
         mark.caption(t("Text colour", "حروف کا رنگ"))
-        mark.addView(colourRow(pickedColour) { pickedColour = it })
+        mark.addView(colourRow(pickedColour) { pickedColour = it; renderPreview() })
         val cornerBox = mark.choice(t("Position", "مقام"),
             listOf(t("Bottom left", "نیچے بائیں"), t("Bottom right", "نیچے دائیں"), t("Top left", "اوپر بائیں"), t("Top right", "اوپر دائیں")),
             prefs.getInt("corner", if (prefs.getBoolean("top", false)) 2 else 0))
@@ -1077,7 +1079,7 @@ Coordinates work without internet. Address and online map need internet.""",
         mark.caption(t("Best logo: square PNG, 512 × 512 pixels, transparent background", "بہترین لوگو: مربع PNG، ‏512 × 512، شفاف پس منظر"))
         mark.addView(Button(this).apply {
             text = t("Use default logo", "اصل لوگو استعمال کریں")
-            setOnClickListener { File(filesDir, "logo").delete(); logo = loadLogo(); toast(t("Default logo set", "اصل لوگو لگ گیا")) }
+            setOnClickListener { File(filesDir, "logo").delete(); logo = loadLogo(); toast(t("Default logo set", "اصل لوگو لگ گیا")); renderPreview() }
         })
         val logoPlace = mark.choice(t("Logo position", "لوگو کی جگہ"),
             listOf(t("In stamp, left of text", "مہر میں، تحریر کے بائیں"), t("In stamp, right of text", "مہر میں، تحریر کے دائیں"),
@@ -1089,13 +1091,90 @@ Coordinates work without internet. Address and online map need internet.""",
         val custom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; mark.addView(this) }
         custom.caption(t("Show on stamp", "مہر پر دکھائیں"))
         val shows = items.map { custom.toggle(itemLabels[items.indexOf(it)], prefs.getBoolean("show_$it", true)) }
+        // Live preview: draws the stamp with the current controls, using a sample
+        // location and time so it always looks complete. Settings are written to
+        // prefs only for the render, then restored.
+        renderPreview = fun() {
+            val orig = linkedMapOf<String, Any?>(
+                "template" to prefs.getInt("template", 0),
+                "stamp_pct" to prefs.getInt("stamp_pct", 77),
+                "stamp_font" to prefs.getInt("stamp_font", 0),
+                "stamp_rgb" to prefs.getInt("stamp_rgb", Color.WHITE),
+                "corner" to prefs.getInt("corner", 0),
+                "logo_size" to prefs.getInt("logo_size", 1),
+                "dim" to prefs.getInt("dim", 60),
+                "logo_pos" to prefs.getInt("logo_pos", 0),
+                "captions" to prefs.getBoolean("captions", false),
+                "project" to prefs.getString("project", ""),
+                "notes" to prefs.getString("notes", ""),
+                "dept" to prefs.getString("dept", ""),
+                "org" to prefs.getString("org", "")
+            )
+            items.forEach { orig["show_$it"] = prefs.getBoolean("show_$it", true) }
+            val e = prefs.edit()
+            e.putInt("template", template.selectedItemPosition)
+            e.putInt("stamp_pct", sizeBar.progress + 50)
+            e.putInt("stamp_font", pickedFont)
+            e.putInt("stamp_rgb", pickedColour)
+            e.putInt("corner", cornerBox.selectedItemPosition)
+            e.putInt("logo_size", logoBox.selectedItemPosition)
+            e.putInt("dim", dimBar.progress)
+            e.putInt("logo_pos", logoPlace.selectedItemPosition)
+            e.putBoolean("captions", captionBox.isChecked)
+            items.forEachIndexed { i, n -> e.putBoolean("show_$n", shows[i].isChecked) }
+            fields.forEachIndexed { i, f -> e.putString(f.first, personInputs[i].text.toString().trim()) }
+            e.putString("dept", deptInput.text.toString().trim())
+            e.putString("org", orgInput.text.toString().trim())
+            e.apply()
+            val picture = Bitmap.createBitmap(720, 540, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(picture)
+            canvas.drawColor(0xFF455A64.toInt())
+            val sampleLoc = Location("sample").apply {
+                latitude = 30.16; longitude = 71.58; accuracy = 8f
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            }
+            try { stamp(canvas, 720f, 540f, sampleLoc, Date(), "preview") } catch (_: Exception) { }
+            sample.setImageBitmap(picture)
+            val re = prefs.edit()
+            orig.forEach { (k, v) -> when (v) {
+                is Boolean -> re.putBoolean(k, v)
+                is Int -> re.putInt(k, v)
+                is String -> re.putString(k, v)
+            } }
+            re.apply()
+        }
         template.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) {
                 custom.visibility = if (position == 3) android.view.View.VISIBLE else android.view.View.GONE
-                sample.setImageBitmap(templatePreview(position))
+                renderPreview()
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
+        sizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) { if (fromUser) renderPreview() }
+            override fun onStartTrackingTouch(s: SeekBar?) { }
+            override fun onStopTrackingTouch(s: SeekBar?) { }
+        })
+        dimBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) { if (fromUser) renderPreview() }
+            override fun onStartTrackingTouch(s: SeekBar?) { }
+            override fun onStopTrackingTouch(s: SeekBar?) { }
+        })
+        cornerBox.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { renderPreview() }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        logoBox.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { renderPreview() }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        logoPlace.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { renderPreview() }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        captionBox.setOnCheckedChangeListener { _, _ -> renderPreview() }
+        shows.forEach { sw -> sw.setOnCheckedChangeListener { _, _ -> renderPreview() } }
+        renderPreview()
 
         val media = section(t("PHOTO AND VIDEO", "تصویر اور ویڈیو"))
         val soundBox = media.toggle(t("Shutter sound", "کیمرے کی آواز"), prefs.getBoolean("sound", true))
@@ -1120,7 +1199,6 @@ Coordinates work without internet. Address and online map need internet.""",
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
         val animBox = general.toggle(t("Animations", "حرکت"), prefs.getBoolean("animations", true))
-        val reviewBox = general.toggle(t("Review photo after capture", "تصویر کے بعد جائزہ"), prefs.getBoolean("review", false))
         val pinOff = security.toggle("Remove PIN", false)
         security.caption("A forgotten PIN cannot be recovered. The PIN locks this app only, not your phone gallery.")
 
@@ -1142,7 +1220,7 @@ Coordinates work without internet. Address and online map need internet.""",
                 text = t("Settings", "ترتیبات"); setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink)); textSize = 19f; gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(textButton(t("Save", "محفوظ")) {
-                prefs.edit().putBoolean("animations", animBox.isChecked).putBoolean("review", reviewBox.isChecked).apply()
+                prefs.edit().putBoolean("animations", animBox.isChecked).apply()
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }
                     fields.forEachIndexed { i, f -> putString(f.first, personInputs[i].text.toString().trim()) }

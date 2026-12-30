@@ -187,16 +187,27 @@ internal fun MainActivity.save(image: ImageProxy, l: Location?, at: Date, visit:
     if (mark != null) log(visit, mark, id)
     savedFx()
     toast(if (keep) "Photo and original saved" else "Photo saved")
-    if (prefs.getBoolean("review", false) && !inBurst) review(copy, listOfNotNull(stampedUri, originalUri))
+    if (!inBurst) review(copy, listOfNotNull(stampedUri, originalUri))
 }
 
-// The photo is already saved; this lets a bad one be removed straight away
+// The photo is already saved; this lets the user share, keep or remove it straight away
 internal fun MainActivity.review(photo: Bitmap, saved: List<android.net.Uri>) {
-    val small = Bitmap.createScaledBitmap(photo, 900, 900 * photo.height / photo.width, true)
+    val scale = 800f / maxOf(photo.width, photo.height)
+    val small = Bitmap.createScaledBitmap(photo,
+        (photo.width * scale).toInt().coerceAtLeast(1), (photo.height * scale).toInt().coerceAtLeast(1), true)
     runOnUiThread {
         if (isFinishing || isDestroyed) return@runOnUiThread
-        val view = android.widget.ImageView(this).apply { setImageBitmap(small); adjustViewBounds = true }
-        android.app.AlertDialog.Builder(this).setView(view)
+        val view = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            addView(android.widget.ImageView(this@MainActivity).apply {
+                setImageBitmap(small)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                background = cardBackground(8)
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+            })
+        }
+        val stamped = saved.firstOrNull()
+        val builder = android.app.AlertDialog.Builder(this).setView(view)
             .setPositiveButton(t("Keep", "رکھیں"), null)
             .setNegativeButton(t("Delete and retake", "حذف کر کے دوبارہ لیں")) { _, _ ->
                 try {
@@ -205,6 +216,19 @@ internal fun MainActivity.review(photo: Bitmap, saved: List<android.net.Uri>) {
                     prefs.edit().remove("last").apply()
                     showLast()
                 } catch (e: Exception) { toast("Delete failed: ${e.message}") }
-            }.show()
+            }
+        if (stamped != null) {
+            builder.setNeutralButton(t("Share", "شیئر")) { _, _ ->
+                try {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "image/jpeg"
+                        putExtra(android.content.Intent.EXTRA_STREAM, stamped)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(android.content.Intent.createChooser(send, t("Share photo", "تصویر شیئر کریں")))
+                } catch (e: Exception) { toast("Share failed: ${e.message}") }
+            }
+        }
+        builder.show()
     }
 }

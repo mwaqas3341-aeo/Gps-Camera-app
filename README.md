@@ -40,6 +40,8 @@ Download [GPSCamera.apk](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releas
 
 **Look**
 - English and Urdu (Noto Nastaliq), light and dark screens, animations with an off switch
+- A live stamp preview in settings that reflects the logo size, position, text, colour and template you choose
+- A review screen after each photo with Share, Keep and Delete-and-retake
 
 ## Where files are saved
 Photos: `Pictures/GPS Camera`. Videos: `Movies/GPS Camera`.
