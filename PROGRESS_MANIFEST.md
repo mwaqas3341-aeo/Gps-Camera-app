@@ -220,7 +220,7 @@ Done (built, not yet phone tested unless noted)
 - [x] Stamp a gallery photo, button on the camera screen
 - [x] One Stamp screen (from the developer's screenshots): Live/Chosen place, place name, Use where I am now, Now/Chosen date and time, coordinate format
 - [x] "Added later" mark removed for unchanged photo data
-- [x] A chosen or typed place or time stays marked "Location/time set by user" (kept on purpose)
+- Changed later in the repository: chosen or typed place and time are no longer marked on the stamp
 
 Open
 - [ ] Stamp a gallery video
