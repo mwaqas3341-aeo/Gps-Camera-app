@@ -226,3 +226,4 @@ Open
 - [ ] Stamp a gallery video
 - [ ] Phone test of v73 onwards
 - [ ] Test on a real Android 5-9 phone
+- [x] Stamp screen: location boxes now use the same light look as the date and time buttons; headings readable. Built, not yet phone tested.

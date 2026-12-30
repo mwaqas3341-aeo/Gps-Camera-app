@@ -59,7 +59,7 @@ internal fun MainActivity.stampScreen(done: () -> Unit) {
         val left = button(a) {}; val right = button(b) {}
         fun pick(s: Boolean) {
             left.text = if (s) a else "✓ $a"; right.text = if (s) "✓ $b" else b
-            left.setTextColor(if (s) Color.WHITE else ORANGE); right.setTextColor(if (s) ORANGE else Color.WHITE)
+            left.isSelected = !s; right.isSelected = s
             changed(s)
         }
         left.setOnClickListener { pick(false) }; right.setOnClickListener { pick(true) }
@@ -143,7 +143,28 @@ internal fun MainActivity.stampScreen(done: () -> Unit) {
         if (chosenPlace || chosenTime) audit("chose place or time for stamps")
         dialog.dismiss(); done()
     }
+    lightControls(page)
     dialog.setContentView(ScrollView(this).apply { addView(page) })
     dialog.show()
     urduFont(dialog.window!!.decorView)
+}
+
+// Boxes and buttons share one light look, whatever the phone's theme; headings are white on the dark screen
+private fun lightControls(view: View) {
+    val dp = view.resources.displayMetrics.density
+    if (view is Button || view is EditText) {
+        fun shape(color: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = 6 * dp }
+        view.background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), shape(ORANGE))
+            addState(intArrayOf(), shape(0xFFD6D7D7.toInt()))
+        }, (3 * dp).toInt())
+        view.minimumHeight = (52 * dp).toInt()
+        val side = (12 * dp).toInt()
+        view.setPadding(side, side, side, side)
+    }
+    if (view is TextView) {
+        view.setTextColor(if (view is Button || view is EditText) 0xFF1F1F1F.toInt() else Color.WHITE)
+        if (view is EditText) view.setHintTextColor(0xFF616161.toInt())
+    }
+    if (view is android.view.ViewGroup) for (i in 0 until view.childCount) lightControls(view.getChildAt(i))
 }
