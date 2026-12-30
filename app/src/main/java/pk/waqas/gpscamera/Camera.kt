@@ -192,14 +192,15 @@ internal fun MainActivity.save(image: ImageProxy, l: Location?, at: Date, visit:
 
 // The photo is already saved; this lets the user share, keep or remove it straight away
 internal fun MainActivity.review(photo: Bitmap, saved: List<android.net.Uri>) {
+    val ctx = this
     val scale = 800f / maxOf(photo.width, photo.height)
     val small = Bitmap.createScaledBitmap(photo,
         (photo.width * scale).toInt().coerceAtLeast(1), (photo.height * scale).toInt().coerceAtLeast(1), true)
     runOnUiThread {
-        if (isFinishing || isDestroyed) return@runOnUiThread
-        val view = android.widget.ScrollView(this).apply {
+        if (ctx.isFinishing || ctx.isDestroyed) return@runOnUiThread
+        val view = android.widget.ScrollView(ctx).apply {
             isFillViewport = true
-            addView(android.widget.ImageView(this@MainActivity).apply {
+            addView(android.widget.ImageView(ctx).apply {
                 setImageBitmap(small)
                 scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                 background = cardBackground(8)
