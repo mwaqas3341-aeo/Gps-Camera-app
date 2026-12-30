@@ -42,10 +42,7 @@ internal fun MainActivity.stampOld(uri: Uri) {
     val latBox = field(t("Latitude", "عرض بلد"), lat)
     val lonBox = field(t("Longitude", "طول بلد"), lon)
     val timeBox = field(t("Date and time (dd-mm-yyyy hh:mm)", "تاریخ اور وقت (dd-mm-yyyy hh:mm)"), time)
-    form.addView(TextView(this).apply {
-        text = t("If you change these, the stamp will say they were set by you.",
-            "اگر آپ اندراج بدلیں گے تو مہر پر لکھا ہوگا۔")
-    })
+    
     val dialog = AlertDialog.Builder(this).setTitle(t("Stamp a gallery photo", "گیلری کی تصویر پر مہر"))
         .setView(android.widget.ScrollView(this).apply { addView(form) })
         .setPositiveButton(t("Save", "محفوظ"), null).setNegativeButton(t("Cancel", "منسوخ"), null).show()
