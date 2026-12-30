@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity(), LocationListener {
         if (uri != null) stampOld(uri)
     }
     @Volatile internal var pickedPlace: Location? = null
+    @Volatile internal var pickedName = ""
     @Volatile internal var pickedTime: java.util.Date? = null
     internal val visits by lazy { File(filesDir, "visits.csv") }
     internal var exportVisits = false

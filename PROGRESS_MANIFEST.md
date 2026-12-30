@@ -213,3 +213,16 @@ Rule: every change updates this manifest and README.md in the same commit.
 - [ ] Stamp a gallery video (needs video re-encoding)
 - Live camera location and time are not editable.
 - [x] Live location, Time now and Stamp photo buttons on the camera screen. "Added later" mark removed for unchanged photo data; a mark stays when the user sets place or time. Built, not yet phone tested.
+
+## Task list (30 Dec 2026)
+Done (built, not yet phone tested unless noted)
+- [x] Editable coordinates and time
+- [x] Stamp a gallery photo, button on the camera screen
+- [x] One Stamp screen (from the developer's screenshots): Live/Chosen place, place name, Use where I am now, Now/Chosen date and time, coordinate format
+- [x] "Added later" mark removed for unchanged photo data
+- [x] A chosen or typed place or time stays marked "Location/time set by user" (kept on purpose)
+
+Open
+- [ ] Stamp a gallery video
+- [ ] Phone test of v73 onwards
+- [ ] Test on a real Android 5-9 phone

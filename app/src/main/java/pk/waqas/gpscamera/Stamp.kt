@@ -128,6 +128,8 @@ internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, live: Location? =
     flush("notes")
     if (!own || pickedPlace != null) {
         // Added afterwards: no live accuracy, direction or GPS warnings to show
+        if (own && on(items[9]) && pickedName.isNotEmpty()) lines += pickedName
+        flush("address", "Address")
         if (l != null) lines += coordinates(l)
         flush("coords", "Location")
     } else if (l == null) lines += "NO GPS FIX" else {

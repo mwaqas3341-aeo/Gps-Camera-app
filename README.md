@@ -27,7 +27,7 @@ Download [GPSCamera.apk](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releas
 
 **Gallery, maps and records**
 - Stamp a photo already on the phone (Stamp photo button on the camera screen)
-- Choose a place or time for the stamp from the camera screen. The stamp then says it was set by the user
+- Stamp screen (Live location or Time now button): live or chosen place, place name, date and time, decimal or degree coordinates. A chosen place or time is marked on the stamp as set by the user
 - Phone gallery or in-app gallery with search, favourites and nearby photos
 - Drawing on photos, visits
 - Google Maps, and an offline map of Pakistan with photo and video pins
