@@ -61,7 +61,7 @@ internal fun MainActivity.stampOld(uri: Uri) {
             toast(t("Check the location and time", "مقام اور وقت چیک کریں")); return@setOnClickListener
         }
         val edited = a != lat || b != lon || typed != time
-        val note = if (edited) "Location/time set by user" else "" // unchanged data from the photo itself needs no mark
+        val note = ""
         dialog.dismiss()
         Thread { saveStamped(uri, turn, place, at, note) }.start()
     }
