@@ -43,8 +43,10 @@ class MapActivity : ComponentActivity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            setBackgroundColor(pageColor())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             addView(dates)
-            addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(web, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
         })
     }
 

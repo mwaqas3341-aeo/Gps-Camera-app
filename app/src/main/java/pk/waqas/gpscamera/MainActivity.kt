@@ -97,11 +97,16 @@ class MainActivity : ComponentActivity(), LocationListener {
         fun icon(image: Int, label: String, size: Int, action: (ImageButton) -> Unit): Pair<LinearLayout, ImageButton> {
             val button = ImageButton(this).apply {
                 setImageResource(image)
-                setBackgroundColor(Color.TRANSPARENT)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 val pad = if (size >= 68) 0 else (6 * dp).toInt()
                 setPadding(pad, pad, pad, pad)
                 contentDescription = label
+                // Circular translucent surface so tools read as a consistent, tap-friendly set
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(withAlpha(ContextCompat.getColor(this@MainActivity, R.color.chrome_strong), 200))
+                    setStroke((1 * dp).toInt(), ContextCompat.getColor(this@MainActivity, R.color.outline).let { withAlpha(it, 60) })
+                }
                 setOnClickListener { action(this) }
                 pressFx(this)
             }
@@ -109,14 +114,21 @@ class MainActivity : ComponentActivity(), LocationListener {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 addView(button, LinearLayout.LayoutParams((size * dp).toInt(), (size * dp).toInt()))
-                addView(TextView(this@MainActivity).apply { text = label; setTextColor(Color.WHITE); textSize = 12f; gravity = Gravity.CENTER })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    setTextColor(Color.WHITE)
+                    textSize = 11f; gravity = Gravity.CENTER
+                })
             }
             return cell to button
         }
         fun bar(vararg cells: Pair<LinearLayout, ImageButton>) = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFF121212.toInt())
-            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ContextCompat.getColor(this@MainActivity, R.color.chrome_strong))
+                cornerRadius = (24 * dp).toFloat()
+            }
+            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             cells.forEach { addView(it.first, LinearLayout.LayoutParams(0, -2, 1f)) }
         }
         fun label(c: Pair<LinearLayout, ImageButton>, text: String) { (c.first.getChildAt(1) as TextView).text = text }
@@ -346,8 +358,16 @@ class MainActivity : ComponentActivity(), LocationListener {
         }
         val top = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFF121212.toInt())
-            setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ContextCompat.getColor(this@MainActivity, R.color.chrome_strong))
+                cornerRadius = (20 * dp).toFloat()
+            }
+            val side = (8 * dp).toInt()
+            setPadding(side, (6 * dp).toInt(), side, (6 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                val m = (8 * dp).toInt()
+                setMargins(m, (8 * dp).toInt(), m, 0)
+            }
             addView(options.first, LinearLayout.LayoutParams((72 * dp).toInt(), -2))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -357,19 +377,30 @@ class MainActivity : ComponentActivity(), LocationListener {
             addView(help.first, LinearLayout.LayoutParams((66 * dp).toInt(), -2))
         }
         val nav = LinearLayout(this).apply {
-            setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.card))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+                setStroke((1 * dp).toInt(), outlineColor())
+                cornerRadius = (22 * dp).toFloat()
+            }
+            elevation = (6 * dp).toFloat()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                val m = (12 * dp).toInt()
+                setMargins(m, 0, m, (10 * dp).toInt())
+            }
+            setPadding((6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt())
             fun tab(image: Int, name: String, active: Boolean, action: () -> Unit) {
-                val color = if (active) orange else androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.muted)
+                val color = if (active) brandColor() else mutedColor()
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                    minimumHeight = (56 * dp).toInt(); isClickable = true; contentDescription = name
-                    val ripple = android.util.TypedValue()
-                    theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
-                    setBackgroundResource(ripple.resourceId)
+                    minimumHeight = (52 * dp).toInt(); isClickable = true; contentDescription = name
+                    setBackgroundResource(selectableBackground())
                     addView(ImageView(this@MainActivity).apply {
                         setImageResource(image); imageTintList = android.content.res.ColorStateList.valueOf(color)
                     }, (24 * dp).toInt(), (24 * dp).toInt())
-                    addView(TextView(this@MainActivity).apply { text = name; textSize = 12f; setTextColor(color) }, -2, -2)
+                    addView(TextView(this@MainActivity).apply {
+                        text = name; textSize = 12f; setTextColor(color)
+                        if (active) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    }, -2, -2)
                     setOnClickListener { tabFx(this, image, action) }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }
@@ -459,15 +490,15 @@ class MainActivity : ComponentActivity(), LocationListener {
                 .none { it in lm.allProviders && lm.isProviderEnabled(it) }
             gpsDot.text = if (off) t("● Location off", "● مقام بند ہے") else "● GPS"
             val (_, color) = when {
-                off -> "" to Color.RED
+                off -> "" to dotColor(R.color.dot_red)
                 !granted(ACCESS_FINE_LOCATION) && !granted(ACCESS_COARSE_LOCATION) ->
-                    t("Location Unavailable", "مقام دستیاب نہیں") to Color.RED
-                l == null || age > 15 -> t("Getting Location", "مقام تلاش ہو رہا ہے") to Color.YELLOW
-                !l.hasAccuracy() || l.accuracy > 30 -> t("Poor Accuracy", "کم درستگی") to orange
-                else -> t("GPS Ready", "جی پی ایس تیار") to Color.GREEN
+                    t("Location Unavailable", "مقام دستیاب نہیں") to dotColor(R.color.dot_red)
+                l == null || age > 15 -> t("Getting Location", "مقام تلاش ہو رہا ہے") to dotColor(R.color.dot_amber)
+                !l.hasAccuracy() || l.accuracy > 30 -> t("Poor Accuracy", "کم درستگی") to brandColor()
+                else -> t("GPS Ready", "جی پی ایس تیار") to dotColor(R.color.dot_green)
             }
             gpsDot.setTextColor(color)
-            blinkFx(gpsDot, color == Color.YELLOW) // blinks only while searching
+            blinkFx(gpsDot, color == dotColor(R.color.dot_amber)) // blinks only while searching
             status.visibility = if (!live) android.view.View.GONE else android.view.View.VISIBLE
             status.setTextColor(Color.RED)
             blinkFx(status, live && !paused)
@@ -973,24 +1004,19 @@ Coordinates work without internet. Address and online map need internet.""",
         fun px(v: Int) = (v * dp).toInt()
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), px(4), px(12), px(24)) }
         fun section(title: String): LinearLayout {
-            page.addView(TextView(this).apply {
-                text = title; setTextColor(orange); textSize = 13f
-                setTypeface(typeface, Typeface.BOLD); setPadding(px(8), px(16), px(8), px(6))
-            })
+            page.addView(sectionHeader(title))
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(px(14), px(6), px(14), px(6))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.card)); cornerRadius = 12 * dp
-                }
+                setPadding(px(16), px(6), px(16), px(6))
+                background = cardBackground(14)
                 page.addView(this)
             }
         }
         fun LinearLayout.caption(label: String) = addView(TextView(this@MainActivity).apply {
-            text = label; setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.muted)); textSize = 12f; setPadding(px(4), px(8), 0, 0)
+            text = label; setTextColor(mutedColor()); textSize = 12f; setPadding(px(4), px(10), 0, 0)
         })
         fun LinearLayout.toggle(label: String, value: Boolean) = Switch(this@MainActivity).apply {
-            text = label; isChecked = value; textSize = 15f; setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink))
+            text = label; isChecked = value; textSize = 15f; setTextColor(inkColor())
             minHeight = px(48); this@toggle.addView(this, -1, -2)
         }
         fun LinearLayout.choice(label: String, options: List<String>, selected: Int): Spinner {
@@ -1003,7 +1029,8 @@ Coordinates work without internet. Address and online map need internet.""",
         fun LinearLayout.input(label: String, value: String): EditText {
             caption(label)
             return EditText(this@MainActivity).apply {
-                setText(value); setSingleLine(); textSize = 15f; this@input.addView(this, -1, -2)
+                setText(value); setSingleLine(); textSize = 15f
+                setPadding(px(4), px(8), 0, px(4)); this@input.addView(this, -1, -2)
             }
         }
 
@@ -1100,23 +1127,21 @@ Coordinates work without internet. Address and online map need internet.""",
         val about = section(t("ABOUT", "ایپ کے بارے میں"))
         @Suppress("DEPRECATION") val version = packageManager.getPackageInfo(packageName, 0).versionCode
         about.caption("GPS Camera, version $version")
-        about.addView(Button(this).apply { text = t("Report an issue", "مسئلہ بتائیں"); setOnClickListener { feedback() } })
-        about.addView(Button(this).apply { text = t("Check for update", "اپ ڈیٹ دیکھیں"); setOnClickListener { checkUpdate(true) } })
-        about.addView(Button(this).apply { text = t("User guide", "رہنمائی"); setOnClickListener { guide() } })
+        about.addView(ghostButton(t("Report an issue", "مسئلہ بتائیں")) { feedback() })
+        about.addView(ghostButton(t("Check for update", "اپ ڈیٹ دیکھیں")) { checkUpdate(true) })
+        about.addView(ghostButton(t("User guide", "رہنمائی")) { guide() })
         about.caption("Photos, videos and records stay on this phone. Nothing is uploaded automatically.")
 
         val dialog = android.app.Dialog(this, R.style.App)
-        fun barButton(label: String, action: () -> Unit) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            text = label; setTextColor(orange); setOnClickListener { action() }
-        }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.card))
-            addView(barButton(t("Cancel", "منسوخ")) { dialog.dismiss() })
+            background = cardBackground(0)
+            setPadding(px(16), px(12), px(16), px(12))
+            addView(textButton(t("Cancel", "منسوخ"), color = R.color.muted) { dialog.dismiss() })
             addView(TextView(this@MainActivity).apply {
                 text = t("Settings", "ترتیبات"); setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.ink)); textSize = 19f; gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(barButton(t("Save", "محفوظ")) {
+            addView(textButton(t("Save", "محفوظ")) {
                 prefs.edit().putBoolean("animations", animBox.isChecked).putBoolean("review", reviewBox.isChecked).apply()
                 prefs.edit().apply {
                     items.forEachIndexed { i, n -> putBoolean("show_$n", shows[i].isChecked) }

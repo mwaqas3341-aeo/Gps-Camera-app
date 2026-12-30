@@ -31,14 +31,17 @@ class OfflineMapActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         AndroidGraphicFactory.createInstance(application)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setBackgroundColor(pageColor()) }
         setContentView(root)
         render()
     }
 
-    private fun text(s: String) = TextView(this).apply { text = s; setPadding(30, 20, 30, 20); root.addView(this) }
+    private fun text(s: String) = TextView(this).apply {
+        text = s; textSize = 14f; setTextColor(inkColor())
+        setPadding(dp(30), dp(20), dp(30), dp(20)); root.addView(this)
+    }
     private fun button(s: String, action: () -> Unit) =
-        Button(this).apply { text = s; setOnClickListener { action() }; root.addView(this) }
+        ghostButton(s) { action() }.also { root.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
 
     // Status of the saved download id, with bytes so far and total
     private fun progress(): Triple<Int, Long, Long>? {

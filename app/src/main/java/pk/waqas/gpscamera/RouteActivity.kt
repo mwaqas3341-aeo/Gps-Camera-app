@@ -28,7 +28,7 @@ class RouteActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         exporting = state?.getString("exporting")
-        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setBackgroundColor(pageColor()) }
         setContentView(page)
     }
 
@@ -36,8 +36,11 @@ class RouteActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); list() }
 
     private fun button(label: String, action: () -> Unit) =
-        Button(this).apply { text = label; setOnClickListener { action() }; page.addView(this) }
-    private fun text(value: String) = TextView(this).apply { text = value; textSize = 14f; setPadding(32, 12, 32, 12) }
+        ghostButton(label) { action() }.also { page.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
+    private fun text(value: String) = TextView(this).apply {
+        text = value; textSize = 14f; setTextColor(inkColor())
+        setPadding(dp(32), dp(14), dp(32), dp(14))
+    }
 
     private fun list() {
         page.removeAllViews()

@@ -228,3 +228,4 @@ Open
 - [ ] Test on a real Android 5-9 phone
 - [x] Stamp screen: location boxes now use the same light look as the date and time buttons; headings readable. Built, not yet phone tested.
 - [x] Stamp a gallery photo: date and time are now picked with the calendar and clock dialogs instead of being typed. Built, not yet phone tested.
+- [x] Professional UI/UX refresh: shared design system (colours, rounded surfaces, buttons, section cards, status colours) applied across the camera screen, settings, stamp screen, gallery, map, route, visits, offline map and annotate screens, in light and dark themes. Built, not yet phone tested.

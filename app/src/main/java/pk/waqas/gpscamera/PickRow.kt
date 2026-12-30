@@ -4,6 +4,9 @@ import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
 import android.location.Location
 import android.text.InputType
 import android.view.View
@@ -12,6 +15,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import java.util.Date
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -21,10 +25,26 @@ private const val ORANGE = 0xFFFF8A00.toInt()
 
 // Buttons under the preview. Choices last until the app is closed.
 internal fun MainActivity.pickRow(): View {
-    val row = LinearLayout(this).apply { setBackgroundColor(0xFF121212.toInt()) }
+    val row = LinearLayout(this).apply {
+        setPadding(dp(10), dp(6), dp(10), dp(6))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+            val m = dp(12); setMargins(m, dp(4), m, dp(4))
+        }
+    }.also {
+        it.background = GradientDrawable().apply {
+            setColor(ContextCompat.getColor(this@MainActivity, R.color.chrome_strong))
+            cornerRadius = dp(20).toFloat()
+        }
+    }
     fun chip() = Button(this).apply {
         isAllCaps = false; textSize = 13f
-        row.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
+        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply {
+            setColor(withAlpha(Color.WHITE, 20)); cornerRadius = dp(12).toFloat()
+        }
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        minimumHeight = dp(44)
+        row.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
     }
     val place = chip(); val time = chip(); val photo = chip()
     fun refresh() {
@@ -151,20 +171,22 @@ internal fun MainActivity.stampScreen(done: () -> Unit) {
 
 // Boxes and buttons share one light look, whatever the phone's theme; headings are white on the dark screen
 internal fun lightControls(view: View) {
-    val dp = view.resources.displayMetrics.density
+    val ctx = view.context
+    val dp = ctx.resources.displayMetrics.density
     if (view is Button || view is EditText) {
-        fun shape(color: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = 6 * dp }
-        view.background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), shape(ORANGE))
-            addState(intArrayOf(), shape(0xFFD6D7D7.toInt()))
+        fun shape(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = (12 * dp).toFloat() }
+        view.background = InsetDrawable(StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), shape(brandColor()))
+            addState(intArrayOf(), shape(cardColor()))
         }, (3 * dp).toInt())
         view.minimumHeight = (52 * dp).toInt()
         val side = (12 * dp).toInt()
         view.setPadding(side, side, side, side)
+        if (view is Button) view.isAllCaps = false
     }
     if (view is TextView) {
-        view.setTextColor(if (view is Button || view is EditText) 0xFF1F1F1F.toInt() else Color.WHITE)
-        if (view is EditText) view.setHintTextColor(0xFF616161.toInt())
+        view.setTextColor(if (view is Button || view is EditText) inkColor() else Color.WHITE)
+        if (view is EditText) view.setHintTextColor(mutedColor())
     }
     if (view is android.view.ViewGroup) for (i in 0 until view.childCount) lightControls(view.getChildAt(i))
 }

@@ -1,6 +1,22 @@
 <resources>
-<color name="page">#121212</color>
-<color name="card">#1E1E1E</color>
-<color name="ink">#FFFFFF</color>
-<color name="muted">#BDBDBD</color>
+<!-- App background and surfaces -->
+<color name="page">#0F1115</color>
+<color name="card">#1C1F25</color>
+<color name="card_variant">#242830</color>
+<!-- Text -->
+<color name="ink">#F2F3F5</color>
+<color name="muted">#A7ADB6</color>
+<!-- Lines and borders -->
+<color name="outline">#2E323B</color>
+<!-- Brand -->
+<color name="brand">#FF9A2E</color>
+<color name="brand_container">#3A2A12</color>
+<color name="on_brand">#1A1200</color>
+<!-- Camera chrome (translucent dark over the viewfinder) -->
+<color name="chrome">#CC121212</color>
+<color name="chrome_strong">#E6121212</color>
+<!-- GPS status dots -->
+<color name="dot_green">#66BB6A</color>
+<color name="dot_amber">#FFC24B</color>
+<color name="dot_red">#EF5350</color>
 </resources>

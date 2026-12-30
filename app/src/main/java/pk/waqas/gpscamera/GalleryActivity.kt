@@ -42,29 +42,36 @@ class GalleryActivity : ComponentActivity() {
                 override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         }
-        empty = TextView(this).apply { text = tr("Nothing here yet"); gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
+        empty = TextView(this).apply { text = tr("Nothing here yet"); gravity = Gravity.CENTER; setPadding(0, 40, 0, 0); setTextColor(mutedColor()) }
         val box = EditText(this).apply {
             hint = tr("Search: site, reference, visit, date (yyyymmdd)"); setSingleLine()
+            background = outlineBackground(12)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setHintTextColor(mutedColor())
+            setTextColor(inkColor())
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun afterTextChanged(e: android.text.Editable) { search = e.toString().trim(); show() }
                 override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
             })
         }
-        val shareAll = Button(this).apply { text = tr("Share all shown"); setOnClickListener { shareShown() } }
+        val shareAll = ghostButton(tr("Share all shown")) { shareShown() }
         grid = GridView(this).apply {
             numColumns = 3; horizontalSpacing = 4; verticalSpacing = 4
+            padding = dp(8)
             setOnItemClickListener { _, _, i, _ -> view(shown[i]) }
             setOnItemLongClickListener { _, _, i, _ -> favourite(shown[i]); true }
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            setBackgroundColor(pageColor())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             addView(spinner)
-            addView(box)
-            addView(shareAll)
+            addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(shareAll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(empty)
-            addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
         })
         load()
     }
@@ -185,10 +192,16 @@ class GalleryActivity : ComponentActivity() {
             setMediaController(MediaController(this@GalleryActivity).also { it.setAnchorView(this) })
             setOnPreparedListener { start() }
         } else ImageView(this).apply { tag = item.uri; load(item, 1600, this) }
-        fun button(label: String, action: () -> Unit) = Button(this).apply {
-            text = label; setOnClickListener { action() }
+        fun button(label: String, action: () -> Unit) = textButton(label, color = R.color.on_brand) { action() }.also {
+            it.background = GradientDrawable().apply {
+                setColor(withAlpha(Color.BLACK, 160)); cornerRadius = dp(12).toFloat()
+            }
         }
         val bar = LinearLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(withAlpha(Color.BLACK, 200)); cornerRadius = dp(20).toFloat()
+            }
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             listOf(button(tr("Share")) { share(item) }, button(tr("Details")) { details(item) },
                 button(tr("Delete")) { delete(item, dialog) }, button(tr("Close")) { dialog.dismiss() })
                 .forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }

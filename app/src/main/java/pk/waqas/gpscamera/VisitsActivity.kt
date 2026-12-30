@@ -23,6 +23,8 @@ class VisitsActivity : ComponentActivity() {
         }
         setContentView(LinearLayout(this).apply {
             fitsSystemWindows = true
+            setBackgroundColor(pageColor())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             addView(list, -1, -1)
         })
     }

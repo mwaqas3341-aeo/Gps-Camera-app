@@ -32,9 +32,21 @@ class AnnotateActivity : ComponentActivity() {
         super.onCreate(state)
         board = Board(this)
         fun row(names: List<String>, action: (Int) -> Unit) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                setColor(withAlpha(Color.BLACK, 200)); cornerRadius = dp(16).toFloat()
+            }
             names.forEachIndexed { i, n ->
-                addView(Button(this@AnnotateActivity).apply { text = n; textSize = 11f; setOnClickListener { action(i) } },
-                    LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Button(this@AnnotateActivity).apply {
+                    text = n; textSize = 12f; isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        setColor(withAlpha(Color.WHITE, 24)); cornerRadius = dp(10).toFloat()
+                    }
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    setOnClickListener { action(i) }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
             }
         }
         setContentView(LinearLayout(this).apply {
