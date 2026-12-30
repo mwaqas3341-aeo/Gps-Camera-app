@@ -150,7 +150,7 @@ internal fun MainActivity.stampScreen(done: () -> Unit) {
 }
 
 // Boxes and buttons share one light look, whatever the phone's theme; headings are white on the dark screen
-private fun lightControls(view: View) {
+internal fun lightControls(view: View) {
     val dp = view.resources.displayMetrics.density
     if (view is Button || view is EditText) {
         fun shape(color: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = 6 * dp }

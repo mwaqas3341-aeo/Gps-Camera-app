@@ -26,7 +26,7 @@ Download [GPSCamera.apk](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releas
 - Route map, stops and CSV export
 
 **Gallery, maps and records**
-- Stamp a photo already on the phone (Stamp photo button on the camera screen)
+- Stamp a photo already on the phone (Stamp photo button on the camera screen), with calendar and clock pickers for the date and time
 - Stamp screen (Live location or Time now button): live or chosen place, place name, date and time, decimal or degree coordinates. Stamps with a chosen or typed place or time carry no mark, so a stamp alone does not show where or when a photo was taken
 - Phone gallery or in-app gallery with search, favourites and nearby photos
 - Drawing on photos, visits

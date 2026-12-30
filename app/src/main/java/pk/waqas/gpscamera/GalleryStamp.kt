@@ -1,6 +1,8 @@
 package pk.waqas.gpscamera
 
 import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -9,11 +11,13 @@ import android.location.Location
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -41,7 +45,30 @@ internal fun MainActivity.stampOld(uri: Uri) {
     }
     val latBox = field(t("Latitude", "عرض بلد"), lat)
     val lonBox = field(t("Longitude", "طول بلد"), lon)
-    val timeBox = field(t("Date and time (dd-mm-yyyy hh:mm)", "تاریخ اور وقت (dd-mm-yyyy hh:mm)"), time)
+    val when_ = Calendar.getInstance()
+    try { format("dd-MM-yyyy HH:mm").parse(time)?.let { when_.time = it } } catch (_: Exception) { }
+    val date = Button(this).apply { isAllCaps = false }
+    val clock = Button(this).apply { isAllCaps = false }
+    fun showWhen() {
+        date.text = SimpleDateFormat("dd MMM yyyy", Locale.US).format(when_.time)
+        clock.text = SimpleDateFormat("h:mm a", Locale.US).format(when_.time)
+    }
+    showWhen()
+    date.setOnClickListener {
+        DatePickerDialog(this, { _, y, m, d -> when_.set(y, m, d); showWhen() },
+            when_.get(Calendar.YEAR), when_.get(Calendar.MONTH), when_.get(Calendar.DAY_OF_MONTH)).show()
+    }
+    clock.setOnClickListener {
+        TimePickerDialog(this, { _, h, m -> when_.set(Calendar.HOUR_OF_DAY, h); when_.set(Calendar.MINUTE, m); showWhen() },
+            when_.get(Calendar.HOUR_OF_DAY), when_.get(Calendar.MINUTE), false).show()
+    }
+    form.addView(TextView(context).apply { text = t("Date and time", "تاریخ اور وقت") })
+    val timeRow = LinearLayout(this).also {
+        it.addView(date, LinearLayout.LayoutParams(0, -2, 1f))
+        it.addView(clock, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+    form.addView(timeRow)
+    lightControls(timeRow)
 
     val dialog = AlertDialog.Builder(this).setTitle(t("Stamp a gallery photo", "گیلری کی تصویر پر مہر"))
         .setView(android.widget.ScrollView(this).apply { addView(form) })
@@ -52,12 +79,11 @@ internal fun MainActivity.stampOld(uri: Uri) {
         val y = a.toDoubleOrNull(); val x = b.toDoubleOrNull()
         val place = if (y != null && x != null && y in -90.0..90.0 && x in -180.0..180.0)
             Location("manual").apply { latitude = y; longitude = x } else null
-        val typed = timeBox.text.toString().trim()
-        val at = try { format("dd-MM-yyyy HH:mm").parse(typed) } catch (e: Exception) { null }
-        if (at == null || (place == null && (a.isNotEmpty() || b.isNotEmpty()))) {
-            toast(t("Check the location and time", "مقام اور وقت چیک کریں")); return@setOnClickListener
+        if (place == null && (a.isNotEmpty() || b.isNotEmpty())) {
+            toast(t("Check the location", "مقام چیک کریں")); return@setOnClickListener
         }
-        val edited = a != lat || b != lon || typed != time
+        val at = Date(when_.timeInMillis)
+        val edited = a != lat || b != lon || format("dd-MM-yyyy HH:mm").format(at) != time
         val note = if (edited) "Location/time set by user" else ""
         dialog.dismiss()
         Thread { saveStamped(uri, turn, place, at, note) }.start()

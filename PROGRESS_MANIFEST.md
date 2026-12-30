@@ -227,3 +227,4 @@ Open
 - [ ] Phone test of v73 onwards
 - [ ] Test on a real Android 5-9 phone
 - [x] Stamp screen: location boxes now use the same light look as the date and time buttons; headings readable. Built, not yet phone tested.
+- [x] Stamp a gallery photo: date and time are now picked with the calendar and clock dialogs instead of being typed. Built, not yet phone tested.
