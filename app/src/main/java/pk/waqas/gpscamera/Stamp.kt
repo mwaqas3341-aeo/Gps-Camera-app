@@ -93,7 +93,6 @@ internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, live: Location? =
     val own = given == null
     val l = if (own) pickedPlace ?: live else live
     val at = if (own) pickedTime ?: now else now
-    val manual = given ?: if (pickedPlace != null || pickedTime != null) "Location/time set by user" else null
     drawNote(c, w, h)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.typeface = font("stamp_font", false)
@@ -161,7 +160,6 @@ internal fun MainActivity.stamp(c: Canvas, w: Float, h: Float, live: Location? =
     if (on(items[7])) lines += SimpleDateFormat("dd-MM-yyyy HH:mm:ss z", Locale.US).format(at)
     flush("date", "Date")
     order().forEach { key -> groups[key]?.let { lines += it } }
-    if (!manual.isNullOrEmpty()) lines += manual // shown whenever a person set the place or time
     if (lines.isEmpty()) return
     var size = minOf(w, h) / 34f * stampPercent() / 100f
     val place = prefs.getInt("logo_pos", 0)
