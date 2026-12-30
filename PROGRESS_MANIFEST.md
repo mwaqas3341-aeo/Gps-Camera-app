@@ -207,3 +207,8 @@ Urdu for gallery, maps and reports is left until the end, as requested.
 - [x] Documentation skill added (.claude/skills/gps-camera-docs)
 
 Rule: every change updates this manifest and README.md in the same commit.
+
+## Next updates (30 Dec 2026)
+- [x] Stamp a gallery photo, with editable coordinates and time. Stamp is always marked ADDED LATER. Built, not yet phone tested.
+- [ ] Stamp a gallery video (needs video re-encoding)
+- Live camera location and time are not editable.

@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
     internal val askRouteNotice = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { beginRoute() }
+    internal val pickOld = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) stampOld(uri)
+    }
     internal val visits by lazy { File(filesDir, "visits.csv") }
     internal var exportVisits = false
     internal val prefs by lazy { getSharedPreferences("visit", MODE_PRIVATE) }
@@ -204,7 +208,7 @@ class MainActivity : ComponentActivity(), LocationListener {
             icon(R.drawable.ic_map, t("Route mapping", "راستہ میپنگ"), 46) { routeMenu(it) },
             icon(R.drawable.ic_export, t("Files", "فائلیں"), 46) { anchor ->
                 PopupMenu(this, anchor).apply {
-                    listOf(t("Export CSV", "CSV برآمد کریں"), t("PDF report", "PDF رپورٹ"), t("KMZ (Google Earth)", "KMZ (گوگل ارتھ)"), t("Draw on a photo", "تصویر پر لکیریں"), t("Visits", "دورے"), t("Offline map", "آف لائن نقشہ"), t("Video GPS tracks", "ویڈیو کے GPS راستے"), t("Backup (ZIP)", "بیک اپ (ZIP)"), t("Restore backup", "بیک اپ بحال کریں"))
+                    listOf(t("Export CSV", "CSV برآمد کریں"), t("PDF report", "PDF رپورٹ"), t("KMZ (Google Earth)", "KMZ (گوگل ارتھ)"), t("Draw on a photo", "تصویر پر لکیریں"), t("Visits", "دورے"), t("Offline map", "آف لائن نقشہ"), t("Video GPS tracks", "ویڈیو کے GPS راستے"), t("Backup (ZIP)", "بیک اپ (ZIP)"), t("Restore backup", "بیک اپ بحال کریں"), t("Stamp a gallery photo", "گیلری کی تصویر پر مہر"))
                         .forEachIndexed { i, n -> menu.add(0, i, i, n) }
                     setOnMenuItemClickListener {
                         when (it.itemId) {
@@ -216,6 +220,7 @@ class MainActivity : ComponentActivity(), LocationListener {
                             }
                             4 -> visitMenu()
                             7 -> backup.launch("gps_camera_backup.zip")
+                            9 -> pickOld.launch(arrayOf("image/*"))
                             8 -> restore.launch(arrayOf("application/zip", "application/octet-stream"))
                             5 -> open(android.content.Intent(this@MainActivity, OfflineMapActivity::class.java))
                             3 -> open(android.content.Intent(this@MainActivity, AnnotateActivity::class.java))

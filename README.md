@@ -26,6 +26,7 @@ Download [GPSCamera.apk](https://github.com/mwaqas3341-aeo/Gps-Camera-app/releas
 - Route map, stops and CSV export
 
 **Gallery, maps and records**
+- Stamp a photo already on the phone (Options > More > Files). Location and time can be typed or corrected; the stamp always says it was added later
 - Phone gallery or in-app gallery with search, favourites and nearby photos
 - Drawing on photos, visits
 - Google Maps, and an offline map of Pakistan with photo and video pins
