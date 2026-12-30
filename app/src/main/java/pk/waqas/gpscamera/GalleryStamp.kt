@@ -42,7 +42,7 @@ internal fun MainActivity.stampOld(uri: Uri) {
     val latBox = field(t("Latitude", "عرض بلد"), lat)
     val lonBox = field(t("Longitude", "طول بلد"), lon)
     val timeBox = field(t("Date and time (dd-mm-yyyy hh:mm)", "تاریخ اور وقت (dd-mm-yyyy hh:mm)"), time)
-
+    
     val dialog = AlertDialog.Builder(this).setTitle(t("Stamp a gallery photo", "گیلری کی تصویر پر مہر"))
         .setView(android.widget.ScrollView(this).apply { addView(form) })
         .setPositiveButton(t("Save", "محفوظ"), null).setNegativeButton(t("Cancel", "منسوخ"), null).show()
@@ -58,7 +58,7 @@ internal fun MainActivity.stampOld(uri: Uri) {
             toast(t("Check the location and time", "مقام اور وقت چیک کریں")); return@setOnClickListener
         }
         val edited = a != lat || b != lon || typed != time
-        val note = if (edited) "Location/time set by user" else ""
+        val note = ""
         dialog.dismiss()
         Thread { saveStamped(uri, turn, place, at, note) }.start()
     }
